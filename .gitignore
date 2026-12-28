@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.sqlite*
+*.db*
+demo-value.txt
+*.log
+.env*
+client*.json
+credentials*.json
+token*.json

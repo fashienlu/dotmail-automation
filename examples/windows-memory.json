@@ -1,0 +1,12 @@
+{
+  "id": "memory-ready",
+  "revision": 1,
+  "checkpoint": "Recheck resource headroom and continue the previously authorized task.",
+  "source": {
+    "type": "windows_commit_percent"
+  },
+  "below": 85,
+  "hold_seconds": 60,
+  "max_gap_seconds": 15,
+  "ttl_seconds": 86400
+}

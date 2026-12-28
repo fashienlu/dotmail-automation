@@ -1,0 +1,13 @@
+{
+  "id": "demo-ready",
+  "revision": 1,
+  "checkpoint": "Demo value recovered; reassess the authorized sample task.",
+  "source": {
+    "type": "number_file",
+    "path": "demo-value.txt"
+  },
+  "below": 85,
+  "hold_seconds": 0,
+  "max_gap_seconds": 15,
+  "ttl_seconds": 3600
+}
