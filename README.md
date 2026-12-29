@@ -1,6 +1,6 @@
 # Dotmail Automation Skill
 
-[版本发布](https://github.com/l623174818/dotmail-automation/releases) · [持续集成](https://github.com/l623174818/dotmail-automation/actions)
+[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions)
 
 升级时将原技能目录改名为 `dotmail-automation`，再更新内容。先检查计划任务中的脚本路径，保留原数据库、虚拟环境和凭据标识。历史版本 v0.1.0 的压缩包仍使用旧目录结构。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
 
@@ -37,7 +37,7 @@ flowchart LR
 3. 在 PowerShell 执行下面的离线示例；它只读一个演示数值文件，不发邮件、不注册后台任务。
 
 ```powershell
-git clone https://github.com/l623174818/dotmail-automation.git
+git clone https://github.com/fashienlu/dotmail-automation.git
 cd dotmail-automation
 cargo test --locked
 cargo install --locked --path .
