@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "dotmail-automation"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

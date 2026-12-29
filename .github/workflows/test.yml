@@ -25,12 +25,46 @@ jobs:
           "$bin" --db demo.sqlite list | grep '"state":"ready"'
           "$bin" --db demo.sqlite complete demo-ready
           "$bin" --db demo.sqlite events | grep '"state":"completed"'
+      - name: Collect dependency license notices
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = ((rustc -vV | Where-Object { $_ -like 'host: *' }) -replace '^host: ', '')
+          $metadata = cargo metadata --locked --format-version 1 --filter-platform $target | ConvertFrom-Json -Depth 100
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inventory dependencies' }
+          $root = Join-Path (Get-Location) 'target/dependency-notices'
+          New-Item -Path $root -ItemType Directory -Force | Out-Null
+          Copy-Item LICENSE -Destination (Join-Path $root 'PROJECT-LICENSE')
+          $inventory = @()
+          foreach ($package in $metadata.packages | Where-Object { $_.source }) {
+            $crateRoot = Split-Path -Parent $package.manifest_path
+            $name = "$($package.name)-$($package.version)"
+            $destination = Join-Path $root $name
+            New-Item -Path $destination -ItemType Directory -Force | Out-Null
+            $files = @(Get-ChildItem -LiteralPath $crateRoot -File -Recurse | Where-Object {
+              $_.Name -match '^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|AUTHORS)([-_.].*)?$'
+            })
+            if ($package.license_file) {
+              $explicit = Join-Path $crateRoot $package.license_file
+              if (Test-Path -LiteralPath $explicit) { $files += Get-Item -LiteralPath $explicit }
+            }
+            foreach ($file in $files | Sort-Object FullName -Unique) {
+              $relative = [IO.Path]::GetRelativePath($crateRoot, $file.FullName)
+              $output = Join-Path $destination $relative
+              New-Item -Path (Split-Path -Parent $output) -ItemType Directory -Force | Out-Null
+              Copy-Item -LiteralPath $file.FullName -Destination $output
+            }
+            $inventory += [PSCustomObject]@{ crate = $name; license = $package.license; repository = $package.repository; source = $package.source; licenseFiles = @($files).Count }
+          }
+          $inventory | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $root 'DEPENDENCIES.json') -Encoding utf8
+          Compress-Archive -Path (Join-Path $root '*') -DestinationPath 'target/release/THIRD-PARTY-NOTICES.zip' -Force
       - uses: actions/upload-artifact@v4
         with:
           name: dotmail-automation-${{ matrix.os }}
           path: |
             target/release/dotmail-automation
             target/release/dotmail-automation.exe
+            target/release/THIRD-PARTY-NOTICES.zip
           if-no-files-found: error
   audit:
     runs-on: ubuntu-latest

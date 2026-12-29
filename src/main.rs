@@ -295,8 +295,8 @@ fn run(cli: Cli) -> Result<()> {
             body,
             attachment,
         } => {
-            mail::send(&subject, &body, &attachment)?;
-            println!("Gmail accepted; verify delivery separately");
+            let receipt = mail::send(&subject, &body, &attachment)?;
+            println!("Gmail accepted: {receipt}; verify delivery separately");
             return Ok(());
         }
         other => other,
