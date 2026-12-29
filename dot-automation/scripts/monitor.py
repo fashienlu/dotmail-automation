@@ -18,6 +18,18 @@ def connect(path):
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.execute(SCHEMA)
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS events (
+        seq INTEGER PRIMARY KEY, task TEXT, state TEXT,
+        recorded_utc TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+    CREATE TRIGGER IF NOT EXISTS task_added AFTER INSERT ON tasks BEGIN
+        INSERT INTO events(task,state) VALUES(new.id,new.state);
+    END;
+    CREATE TRIGGER IF NOT EXISTS task_changed AFTER UPDATE OF state ON tasks
+    WHEN old.state <> new.state BEGIN
+        INSERT INTO events(task,state) VALUES(new.id,new.state);
+    END;
+    """)
     return db
 
 def validate(c):
@@ -49,7 +61,10 @@ def sample(c):
     try:
         if c["source"]["type"] == "number_file":
             with open(c["source"]["path"], "r", encoding="utf-8-sig") as f:
-                value = float(f.read(128).strip())
+                text = f.read(129)
+                if len(text) > 128:
+                    return None
+                value = float(text.strip())
         elif os.name == "nt":
             class PERF(ctypes.Structure):
                 _fields_ = [("cb", ctypes.c_ulong)] + [(n, ctypes.c_size_t) for n in
@@ -127,11 +142,27 @@ def close_task(db, task_id, state):
             cur = db.execute("UPDATE tasks SET state=? WHERE id=? AND state IN ('waiting','ready','accepted','unknown','sending')",(state,task_id))
         return cur.rowcount == 1
 
+def watch(db, interval, duration, clock=time.monotonic, sleep=time.sleep, step=tick):
+    due = clock()
+    end = due + duration
+    while clock() < end:
+        step(db)
+        if not db.execute("SELECT 1 FROM tasks WHERE state='waiting' LIMIT 1").fetchone():
+            return
+        due += interval
+        now = clock()
+        if due < now:
+            due += math.ceil((now - due) / interval) * interval
+        if due >= end:
+            return
+        sleep(max(0, due - now))
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db", required=True)
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("list")
+    sub.add_parser("events")
     a = sub.add_parser("add"); a.add_argument("config")
     sub.add_parser("tick")
     w = sub.add_parser("watch"); w.add_argument("--interval",type=float,default=5); w.add_argument("--duration",type=float,default=120)
@@ -147,12 +178,10 @@ def main():
         elif a.action == "watch":
             if not 0.1 <= a.interval <= 3600 or not 0 < a.duration <= 86400:
                 p.error("bounded interval/duration required")
-            end = time.monotonic()+a.duration
-            while True:
-                tick(db)
-                if not db.execute("SELECT 1 FROM tasks WHERE state='waiting' LIMIT 1").fetchone() or time.monotonic() >= end:
-                    break
-                time.sleep(min(a.interval,max(0,end-time.monotonic())))
+            watch(db, a.interval, a.duration)
+        elif a.action == "events":
+            for row in db.execute("SELECT * FROM events ORDER BY seq"):
+                print(json.dumps(dict(row)))
         elif a.action == "dispatch":
             from gmail_sender import send
             print("accepted" if dispatch(db,a.id,send) else "not sent or delivery uncertain; inspect list")

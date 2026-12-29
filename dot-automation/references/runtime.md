@@ -36,3 +36,6 @@ python dot-automation/scripts/monitor.py --db tasks.sqlite cancel memory-ready
 ```
 
 complete 代表操作者已核实真实结果；cancel 阻止未来发送，若外部发送已经开始无法撤回。完成后在系统任务计划程序中停止并删除**本任务专有**计划；共享计划只在没有活跃任务时停止。任务仍可在数据库中查看，删除前确认无需保留审计或重启恢复。一次简单的原生任务可以不使用该执行器。不要删除别的任务或业务进程。
+
+## 状态记录与采样
+以 monitor.py --db STATE events 查看逐行 JSON。SQLite 事务同步记录任务 ID、状态和 UTC 写入时间，同一状态连续采样不增加事件。旧数据库自升级后开始记录，不补造历史。日志与数据库一起保留，使用非敏感 ID。watch 按单调时钟安排采样，跳过错过的时点，截止时刻不再开始新一轮。它不保证硬实时，也不会中断正在进行的读取。没有 waiting 任务时退出。中断后先检查 list 和 events，核对 sending 或 unknown 对应的实际投递情况，勿创建新 ID 重发。

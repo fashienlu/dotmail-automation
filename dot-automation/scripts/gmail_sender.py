@@ -1,5 +1,6 @@
 """Optional Gmail API adapter. Requires a user-authorized secure OS keyring."""
 import argparse
+from getpass import getpass
 import base64
 import json
 import mimetypes
@@ -45,13 +46,22 @@ def build_message(recipient, subject, body, attachments=()):
 
 def setup(client, recipient):
     build_message(recipient, "setup", "")
-    print("Authorized recipient:",recipient)
-    if input("Type the exact recipient to confirm: ").strip() != recipient:
+    if getpass("Type the exact recipient to confirm: ").strip() != recipient:
         raise RuntimeError("confirmation mismatch")
     from google_auth_oauthlib.flow import InstalledAppFlow
     store = secure_store()
-    flow = InstalledAppFlow.from_client_secrets_file(client, scopes=SCOPE)
-    creds = flow.run_local_server(host="127.0.0.1",port=0,access_type="offline",prompt="consent")
+    config = json.loads(Path(client).read_text(encoding="utf-8-sig"))
+    if set(config) != {"installed"}:
+        raise ValueError("Desktop client required")
+    app = config["installed"]
+    if (app["auth_uri"] != "https://accounts.google.com/o/oauth2/auth" or
+            app["token_uri"] != "https://oauth2.googleapis.com/token"):
+        raise ValueError("Unexpected OAuth endpoints")
+    flow = InstalledAppFlow.from_client_config(config, scopes=SCOPE, autogenerate_code_verifier=True)
+    creds = flow.run_local_server(host="127.0.0.1",port=0,access_type="offline",prompt="consent",
+                                  authorization_prompt_message=None, timeout_seconds=180)
+    if set(creds.granted_scopes or creds.scopes or ()) != set(SCOPE):
+        raise RuntimeError("Unexpected grant")
     if not creds.refresh_token:
         raise RuntimeError("OAuth did not return a refresh token")
     store.set_password(SERVICE,PROFILE,json.dumps({"recipient":recipient,"credentials":json.loads(creds.to_json())}))
@@ -70,7 +80,6 @@ def send(subject, body, attachments=()):
         profile["credentials"] = json.loads(creds.to_json())
         store.set_password(SERVICE,PROFILE,json.dumps(profile))
     recipient = profile["recipient"]
-    print("Sending to", recipient)
     raw = build_message(recipient,subject,body,attachments)
     # Disable auth-triggered automatic resend for a potentially non-idempotent POST.
     with AuthorizedSession(creds,max_refresh_attempts=0) as session:
@@ -83,12 +92,16 @@ def send(subject, body, attachments=()):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
-    s = sub.add_parser("setup"); s.add_argument("--client",required=True); s.add_argument("--recipient",required=True)
+    s = sub.add_parser("setup"); s.add_argument("--client",required=True)
     s = sub.add_parser("send"); s.add_argument("--subject",required=True); s.add_argument("--body",required=True); s.add_argument("--attachment",action="append",default=[])
     sub.add_parser("revoke-local")
     a = p.parse_args()
     if a.action=="setup":
-        setup(a.client,a.recipient)
+        try:
+            setup(a.client, getpass("Your verified Dotmail address: ").strip())
+        except Exception:
+            p.exit(1,"Setup failed. Check Desktop JSON, recipient confirmation, OS keyring and browser consent within 180s.\n")
+        print("Gmail send-only profile saved.")
     elif a.action=="send":
         try:
             print("Gmail accepted:",send(a.subject,a.body,a.attachment))
