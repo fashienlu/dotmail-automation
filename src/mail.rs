@@ -9,7 +9,7 @@ use reqwest::{blocking::Client, Url};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::{BufRead, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, IsTerminal, Read, Write},
     net::TcpListener,
     path::{Path, PathBuf},
     thread,
@@ -131,13 +131,47 @@ fn check_scope(scopes: Option<&Vec<Scope>>) -> Result<()> {
     Ok(())
 }
 
-pub fn setup(path: &Path) -> Result<()> {
+// A supplied or previously saved address is a suggestion, never permission to send.
+fn confirm_recipient(
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+    suggested: Option<&str>,
+) -> Result<String> {
+    if let Some(value) = suggested {
+        address(value).context("invalid suggested Dotmail address")?;
+        write!(output, "Your verified Dotmail address [{value}] (Enter to confirm, or type another): ")?;
+    } else {
+        write!(output, "Your verified Dotmail address: ")?;
+    }
+    output.flush()?;
+    let mut line = String::new();
+    ensure!(input.read_line(&mut line)? != 0, "address confirmation cancelled");
+    let entered = line.trim_end_matches(['\r', '\n']).trim();
+    let recipient = if entered.is_empty() {
+        suggested.context("Dotmail address is required")?
+    } else {
+        entered
+    };
+    address(recipient).context("invalid Dotmail address")?;
+    Ok(recipient.to_owned())
+}
+
+pub fn setup(path: &Path, suggested: Option<&str>) -> Result<()> {
     ensure!(cfg!(windows));
     let app = serde_json::from_slice::<Desktop>(&fs::read(path)?)?.installed;
     ensure!(app.auth_uri == AUTH && app.token_uri == TOKEN);
-    let recipient = rpassword::prompt_password("Your verified Dotmail address: ")?;
-    address(&recipient)?;
-    ensure!(recipient == rpassword::prompt_password("Repeat address: ")?);
+    // A new setup requires a real interactive confirmation; a pipe cannot approve it.
+    let stdin = io::stdin();
+    ensure!(stdin.is_terminal(), "run setup in an interactive terminal");
+    // Prefer an address identified by the current assistant. If absent, reuse the
+    // locally confirmed recipient (if available), without displaying any secret.
+    let prior = if suggested.is_none() {
+        load().ok().map(|profile| profile.recipient)
+    } else {
+        None
+    };
+    let default = suggested.or(prior.as_deref());
+    let recipient = confirm_recipient(&mut stdin.lock(), &mut io::stdout().lock(), default)?;
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let client = BasicClient::new(ClientId::new(app.client_id.clone()))
         .set_auth_type(AuthType::RequestBody)
@@ -305,6 +339,36 @@ mod tests {
             String::from_utf8(bytes).unwrap()
         });
         Ok((url, handle))
+    }
+
+    #[test]
+    fn recipient_confirmation_uses_visible_default_or_manual_input() -> Result<()> {
+        use std::io::Cursor;
+        let mut output = Vec::new();
+        assert_eq!(
+            confirm_recipient(&mut Cursor::new(b"\n"), &mut output, Some("dot@example.org"))?,
+            "dot@example.org"
+        );
+        let message = String::from_utf8(output)?;
+        assert!(message.contains("dot@example.org") && message.contains("Enter to confirm"));
+        assert!(!message.contains("Repeat"));
+        assert_eq!(
+            confirm_recipient(
+                &mut Cursor::new(b"other@example.org\r\n"),
+                &mut Vec::new(),
+                Some("dot@example.org")
+            )?,
+            "other@example.org"
+        );
+        assert_eq!(
+            confirm_recipient(&mut Cursor::new(b"manual@example.org\n"), &mut Vec::new(), None)?,
+            "manual@example.org"
+        );
+        assert!(confirm_recipient(&mut Cursor::new(b"\n"), &mut Vec::new(), None).is_err());
+        assert!(confirm_recipient(&mut Cursor::new(b""), &mut Vec::new(), Some("dot@example.org")).is_err());
+        assert!(confirm_recipient(&mut Cursor::new(b"a@example.org,b@example.org\n"), &mut Vec::new(), None).is_err());
+        assert!(confirm_recipient(&mut Cursor::new(b"\n"), &mut Vec::new(), Some("a@example.org,b@example.org")).is_err());
+        Ok(())
     }
 
     #[test]

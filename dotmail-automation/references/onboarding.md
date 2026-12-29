@@ -1,15 +1,15 @@
 # 首次配置 Gmail 与 Dotmail（从零开始）
 
-本指南使用 Windows x64 的 Rust 0.2.0 CLI。Linux x64 可以使用本地监测，但不能用当前版本发送 Gmail。Skill 是可选的工作流程说明；它不是邮箱，也不需要另接模型 API。
+本指南使用 Windows x64 的 Rust 0.2.1 CLI。Linux x64 可以使用本地监测，但不能用当前版本发送 Gmail。Skill 是可选的工作流程说明；它不是邮箱，也不需要另接模型 API。
 
 **费用：**项目使用 MIT 许可证，不收订阅费。Google Workspace API 的 [Standard Tier](https://developers.google.com/workspace/guides/quota-usage-tiers) 默认在公布额度内免费，不需要绑定 Cloud Billing 或信用卡。无需开启付费 Scaled Tier。Gmail 本身仍有账户和发送限制。本项目不提供 ChatGPT/Dotmail 订阅，能否使用邮件唤醒取决于你的 ChatGPT 账户是否具备该功能。
 
 ## 1. 安装 Rust CLI（无需编译）
 
-进入 [v0.2.0 正式发布页](https://github.com/fashienlu/dotmail-automation/releases/tag/v0.2.0)。Windows x64 直接运行下面的 PowerShell 代码即可下载本人电脑上的二进制、核对 SHA-256、安装到当前用户目录。不需要管理员权限，不安装后台服务。此构建未签名；来源及哈希都核实后再运行。
+进入 [v0.2.1 正式发布页](https://github.com/fashienlu/dotmail-automation/releases/tag/v0.2.1)。Windows x64 直接运行下面的 PowerShell 代码即可下载本人电脑上的二进制、核对 SHA-256、安装到当前用户目录。不需要管理员权限，不安装后台服务。此构建未签名；来源及哈希都核实后再运行。
 
 ```powershell
-$release = 'https://github.com/fashienlu/dotmail-automation/releases/download/v0.2.0'
+$release = 'https://github.com/fashienlu/dotmail-automation/releases/download/v0.2.1'
 $root = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill'
 $bin = Join-Path $root 'bin'
 New-Item -ItemType Directory -Path $bin -Force | Out-Null
@@ -33,7 +33,7 @@ if (Test-Path -LiteralPath $cli) {
 & $cli --version
 ```
 
-期望输出：`dotmail-automation 0.2.0`。不要覆盖运行中的任务或正在使用的可执行文件。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](runtime.md)。
+期望输出：`dotmail-automation 0.2.1`。不要覆盖运行中的任务或正在使用的可执行文件。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](runtime.md)。
 
 后续命令使用 `$cli` 和 `$root`，无需修改 PATH；若重新打开 PowerShell，先运行：
 
@@ -51,7 +51,7 @@ $cli = Join-Path $root 'bin\dotmail-automation.exe'
 
 1. 打开本人 ChatGPT 中的 Dot/个人助理，在其邮件功能或相关设置中查找**自己的 Dotmail 收件地址**，完整复制。若当前产品界面未提供地址或邮件接入，本项目不能开通该功能；不要猜地址或使用别人的邮箱。
 2. 从你自己的 Gmail 手工发送一封不含隐私内容的测试邮件到该地址，例如主题「Dotmail 手动测试」，正文「请只回复已收到」。确认 Dot 能收到并在相应 ChatGPT 会话中响应。这样先把邮件收件与 Gmail API 授权问题分开。
-3. 记下已核验的 Dotmail 地址，稍后在本机 setup 的隐藏输入中填写两遍。不要把 Gmail 密码、OAuth JSON、令牌或真实地址提交到仓库、聊天室、日志。
+3. 如果 Agent 能识别自身已核验的 Dotmail 地址，让它直接预填；CLI 重新配置时也会尝试复用本机已确认的地址。如果无法识别，则准备手动输入一次。不要把 Gmail 密码、OAuth JSON、令牌或真实地址提交到仓库或日志。
 
 邮件只用作通知和判断信号，不是任意命令执行入口。接收端应核对本人发送身份、任务 ID、版本、有效期及实际条件。
 
@@ -95,7 +95,7 @@ $cli = Join-Path $root 'bin\dotmail-automation.exe'
 & $cli setup --client (Join-Path $root 'client.json')
 ```
 
-1. 终端提示 `Your verified Dotmail address:`，输入步骤 2 已验证的**自己的 Dotmail 地址**，回车；`Repeat address:` 再输入同一地址。输入是不回显的，属正常行为。
+1. Agent 已知并核验自己的 Dotmail 地址时，可用 `setup --client ... --dotmail-address <已核验地址>` 预填（将占位符替换成真实地址）；重新配置也可复用旧配置的收件地址。终端明文显示 `Your verified Dotmail address [默认地址]`，核对无误后按回车确认；没有默认值或需要修改时，直接输入自己的地址并按回车。不需要再输入第二遍。Agent 不替你确认。
 2. CLI 自动打开浏览器（本机临时 IPv4 回环地址用于 OAuth 返回），请在 **180 秒**内选择步骤 3 加入测试用户的正确 Gmail 账号，核对刚创建的应用名称及仅 Gmail 发信的授权权限，再同意。不能核实应用/帐号，或被 Google/组织明确阻止时请停止，不要给予额外权限。
 3. 浏览器回调成功后回到终端，应看到 `Send-only profile saved in Windows Credential Manager`。setup 不发送任何邮件。若浏览器超时，请重新运行命令并完成交互。
 4. 本机刷新令牌及收件地址存储于当前 Windows 用户的 Credential Manager（独立条目 `dotmail-automation / rust-gmail-send-v1`），不是写到此仓库或明文文件。客户端 JSON 仍由你保存在私人目录。

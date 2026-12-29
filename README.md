@@ -72,7 +72,9 @@ flowchart LR
 
 把下面这段话发给你**已经连接电脑、可执行本地任务的 AI 助手**。如果是 Dot，可直接在与它的对话中发送：
 
-> 请根据 https://github.com/fashienlu/dotmail-automation 的首次配置手册，在我的电脑上安装并校验正式版 Dotmail Automation CLI、安装 Skill，带我完成 Gmail 和 Dotmail 的首次配置。需要我确认个人邮箱或 Google 授权时，请告诉我在哪个窗口点击什么按钮；不要代替我输入密码、批准授权或发送未确认的邮件。
+```text
+请根据 https://github.com/fashienlu/dotmail-automation 的首次配置手册，在我的电脑上安装并校验正式版 Dotmail Automation CLI、安装 Skill，带我完成 Gmail 和 Dotmail 的首次配置。需要我确认个人邮箱或 Google 授权时，请告诉我在哪个窗口点击什么按钮；不要代替我输入密码、批准授权或发送未确认的邮件。
+```
 
 助手可以完成软件下载、校验、安装和验证路径；你只需要完成下面的账号确认及正常授权。它不能替你获得额外的账号权限，也不会因为接入项目就自动获得发信授权。
 
@@ -82,7 +84,7 @@ flowchart LR
 
 打开自己的 ChatGPT Dot 对话，查看它提供的邮件地址或邮箱连接功能；也可以直接问你的 Dot：“我的 Dotmail 收件地址是什么？如果我的账户没有这项功能，请告诉我。”
 
-1. 复制已经确认属于自己的 **Dotmail 地址**。
+1. 如果 Agent 能识别自己的 Dotmail 地址，它会自动带入；不能识别时，再复制你已经确认属于自己的 **Dotmail 地址**。
 2. 在自己的 Gmail 点击撰写，收件人填写该地址，主题「连接测试」，正文「请只回复已收到」。
 3. 发送后回到对应 ChatGPT Dot 会话，确认能收到测试邮件并回应。
 
@@ -148,8 +150,7 @@ flowchart LR
 
 | 你看到的内容 | 应该怎么做 |
 | :--- | :--- |
-| 终端提示 **Your verified Dotmail address** | 填自己的 Dotmail 地址并回车。 |
-| 终端提示 **Repeat address** | 再次填写同一地址。输入不回显是正常现象。 |
+| 终端提示 **Your verified Dotmail address** | 核对明文显示的默认地址，按回车确认；若没有默认值或地址不对，输入自己的地址再回车。 |
 | 浏览器中的 Google 授权页面 | 在 180 秒内选自己已添加到 Test users 的 Gmail，核对自己创建的应用，检查只有发信权限，再亲自同意。 |
 | 终端显示 **Send-only profile saved in Windows Credential Manager** | 本机授权已存储；此步骤本身不会发送邮件。 |
 

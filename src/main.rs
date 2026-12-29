@@ -58,6 +58,9 @@ enum Action {
     Setup {
         #[arg(long)]
         client: PathBuf,
+        /// Verified address supplied by your assistant; shown for your confirmation.
+        #[arg(long)]
+        dotmail_address: Option<String>,
     },
     /// Send once to the locally confirmed recipient.
     Send {
@@ -288,7 +291,10 @@ fn watch(db: &mut Connection, interval: f64, duration: f64) -> Result<()> {
 
 fn run(cli: Cli) -> Result<()> {
     let action = match cli.action {
-        Action::Setup { client } => return mail::setup(&client),
+        Action::Setup {
+            client,
+            dotmail_address,
+        } => return mail::setup(&client, dotmail_address.as_deref()),
         Action::RevokeLocal => return mail::remove(),
         Action::Send {
             subject,

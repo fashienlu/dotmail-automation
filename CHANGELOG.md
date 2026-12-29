@@ -2,6 +2,12 @@
 
 项目历史统一记录在此。各版本附件、完整提交记录见 [GitHub Releases](https://github.com/fashienlu/dotmail-automation/releases) 和 [GitHub 历史](https://github.com/fashienlu/dotmail-automation/commits/main/)。
 
+## v0.2.1 – 2026-12-29
+
+- 首次配置支持 Agent 预填已核验的 Dotmail 地址，或复用本机已有收件地址；明文展示、一次回车确认，未识别时手动输入一次。
+- 首页的 Agent 安装提示改为可复制的文本代码块；首次使用说明同步。
+- Gmail OAuth 仍由本人授权，仅发信，不自动发送测试邮件。
+
 ## v0.2.0 – 2026-12-29
 
 - 正式发布单一 Rust CLI 和技能；主分支移除旧 Python 运行时、发信脚本、测试和依赖文件，不再需要安装 Python。
