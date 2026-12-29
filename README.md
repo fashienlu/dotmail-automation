@@ -1,8 +1,8 @@
 # Dotmail Automation Skill
 
-[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions)
+[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions) · [更新记录](CHANGELOG.md)
 
-当前主分支采用单一 Rust 运行时，不需要安装 Python。升级旧版时先按[迁移说明](dotmail-automation/references/rust.md)验证数据库副本与任务入口，保留旧版本和凭据用于回退；旧代码留在历史版本。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
+当前版本采用单一 Rust 运行时，不需要安装 Python。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
 
 **让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
 
@@ -37,7 +37,7 @@ if ($actual -ne $expected) { throw 'SHA-256 不匹配，停止安装' }
 $cli = Join-Path $bin 'dotmail-automation.exe'
 if (Test-Path -LiteralPath $cli) {
     if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne $expected) {
-        throw '此目录已有其他版本，请先阅读迁移指南'
+        throw '此目录已有其他版本，请先备份并停止相关任务，不直接覆盖'
     }
 } else {
     Copy-Item -LiteralPath $download -Destination $cli
@@ -45,7 +45,7 @@ if (Test-Path -LiteralPath $cli) {
 & $cli --version
 ```
 
-期望输出：`dotmail-automation 0.2.0`。如果电脑已安装旧版本，请先阅读 [Rust 迁移说明](dotmail-automation/references/rust.md)，不要覆盖运行中的任务。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](dotmail-automation/references/runtime.md)。
+期望输出：`dotmail-automation 0.2.0`。不要覆盖运行中的任务或正在使用的可执行文件。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](dotmail-automation/references/runtime.md)。
 
 后续命令使用 `$cli` 和 `$root`，无需修改 PATH；若重新打开 PowerShell，先运行：
 
@@ -93,7 +93,7 @@ Copy-Item -LiteralPath $downloadedJson -Destination $client
 Test-Path -LiteralPath $client
 ```
 
-期望输出 `True`。若你选择自己的其他私人保存位置，在后续 setup 的 `--client` 后使用你真实保存的完整路径（不要用本文示例地址代替）。客户端类型可复用，旧版发信凭据不会自动迁移。
+期望输出 `True`。若你选择自己的其他私人保存位置，在后续 setup 的 `--client` 后使用你真实保存的完整路径（不要用本文示例地址代替）。已确认的 Desktop 客户端可以复用。
 
 外部测试应用使用 Gmail 敏感范围时，Google 通常在 **7 天**后使刷新令牌失效，届时需重新授权。这是测试模式规则，不需要为解除它购买 API。只有确实需要更广泛生产使用时才评估 Google 的发布、验证与管理要求。详见 [OAuth 令牌过期规则](https://developers.google.com/identity/protocols/oauth2#expiration)。
 
@@ -212,7 +212,7 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 
 ## Rust 验收与兼容性
 
-每个平台分别构建一个可执行文件，内置 SQLite。Linux 支持本地监测，Windows 另有提交率采样和 Gmail。旧版发布包没有 Rust CLI。需要从源码构建时安装 [Rust stable](https://rustup.rs/) 与平台 C 编译工具链，再在仓库根目录运行 `cargo test --locked`、`cargo install --locked --path .`。执行 `dotmail-automation --help` 查看命令，详见[选型与迁移](dotmail-automation/references/rust.md)。
+每个平台分别构建一个可执行文件，内置 SQLite。Linux 支持本地监测，Windows 另有提交率采样和 Gmail。需要从源码构建时安装 [Rust stable](https://rustup.rs/) 与平台 C 编译工具链，再在仓库根目录运行 `cargo test --locked`、`cargo install --locked --path .`。执行 `dotmail-automation --help` 查看命令，详见[运行指南](dotmail-automation/references/runtime.md)和[设计说明](dotmail-automation/references/design.md)。
 
 ## 项目结构
 
@@ -222,6 +222,6 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 | `src/` | Rust CLI、数据库和合成测试 |
 | `dotmail-automation/references/` | 首用、部署与设计指南 |
 | `examples/` | 无个人数据的任务模板 |
-| `src/tests.rs` | 状态、重启、迁移、去重、失败验收 |
+| `src/tests.rs` | 状态、重启、兼容性、去重、失败验收 |
 
 MIT License. 贡献时请勿提交真实凭据、邮箱、Cookie、日志、私人设备或任务数据。

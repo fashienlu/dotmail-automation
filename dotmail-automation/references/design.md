@@ -31,3 +31,10 @@ waiting → ready → sending → accepted → completed；另有 unknown（投�
 
 ## 事件与补查
 Windows 事件日志可用 [Task Scheduler EventTrigger](https://learn.microsoft.com/en-us/windows/win32/taskschd/eventtrigger) 按订阅筛选，触发后运行一次 tick。文件变更由已有观察器通知，遇到 [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw) 缓冲区溢出时重新读取实际状态。参考 [APScheduler 的 coalescing](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)，恢复后只补查当前值，不能用当前读数填补历史空档。CLI 本身不注册系统订阅。需要持续达标时，事件后用短时 watch 覆盖稳定窗口，间隔应小于 max_gap_seconds 并留出调度余量。
+
+## Rust 实现与验证
+
+- [rusqlite](https://docs.rs/rusqlite/) 的 bundled 特性提供 SQLite 事务、触发器和状态格式，无需另装 SQLite。
+- [oauth2](https://docs.rs/oauth2/) 与同步 reqwest 共用 HTTP 客户端配置，禁用重定向，等待期间不创建 HTTP 客户端；[桌面 OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) 使用 PKCE、随机状态和临时 IPv4 回环端口。
+- [lettre](https://docs.rs/lettre/latest/lettre/message/) 仅用于 MIME 构建，通过 [Gmail API](https://developers.google.com/workspace/gmail/api/guides/sending) 发送 base64url；使用 [keyring](https://docs.rs/keyring/3.6.3/keyring/) 的 Windows-native 后端保存访问凭据。每次发送先刷新令牌，刷新传输失败最多尝试三次（退避 250、500 毫秒），不自动重试非幂等发信请求。
+- 源码构建以 Cargo.lock 为准；在仓库根目录运行 `cargo test --locked`、`cargo build --release --locked`，并用 `cargo deny --locked check advisories licenses sources` 核对依赖。测试使用临时数据库、模拟回环 HTTP 和合成邮件；发布二进制同时核对并分发第三方许可证。

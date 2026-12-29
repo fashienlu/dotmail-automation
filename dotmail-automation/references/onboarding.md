@@ -25,7 +25,7 @@ if ($actual -ne $expected) { throw 'SHA-256 不匹配，停止安装' }
 $cli = Join-Path $bin 'dotmail-automation.exe'
 if (Test-Path -LiteralPath $cli) {
     if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne $expected) {
-        throw '此目录已有其他版本，请先阅读迁移指南'
+        throw '此目录已有其他版本，请先备份并停止相关任务，不直接覆盖'
     }
 } else {
     Copy-Item -LiteralPath $download -Destination $cli
@@ -33,7 +33,7 @@ if (Test-Path -LiteralPath $cli) {
 & $cli --version
 ```
 
-期望输出：`dotmail-automation 0.2.0`。如果电脑已安装旧版本，请先阅读 [Rust 迁移说明](rust.md)，不要覆盖运行中的任务。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](runtime.md)。
+期望输出：`dotmail-automation 0.2.0`。不要覆盖运行中的任务或正在使用的可执行文件。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](runtime.md)。
 
 后续命令使用 `$cli` 和 `$root`，无需修改 PATH；若重新打开 PowerShell，先运行：
 
@@ -81,7 +81,7 @@ Copy-Item -LiteralPath $downloadedJson -Destination $client
 Test-Path -LiteralPath $client
 ```
 
-期望输出 `True`。若你选择自己的其他私人保存位置，在后续 setup 的 `--client` 后使用你真实保存的完整路径（不要用本文示例地址代替）。客户端类型可复用，旧版发信凭据不会自动迁移。
+期望输出 `True`。若你选择自己的其他私人保存位置，在后续 setup 的 `--client` 后使用你真实保存的完整路径（不要用本文示例地址代替）。已确认的 Desktop 客户端可以复用。
 
 外部测试应用使用 Gmail 敏感范围时，Google 通常在 **7 天**后使刷新令牌失效，届时需重新授权。这是测试模式规则，不需要为解除它购买 API。只有确实需要更广泛生产使用时才评估 Google 的发布、验证与管理要求。详见 [OAuth 令牌过期规则](https://developers.google.com/identity/protocols/oauth2#expiration)。
 
