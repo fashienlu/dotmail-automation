@@ -15,3 +15,40 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
+  rust:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked --all-targets
+      - run: cargo build --locked --release
+      - run: cargo run --locked --release -- --version
+      - name: Offline release smoke test
+        shell: bash
+        run: |
+          set -eu
+          bin=./target/release/dotmail-automation
+          echo 70 > demo-value.txt
+          "$bin" --db demo.sqlite add examples/file-gate.json
+          "$bin" --db demo.sqlite event demo-ready
+          "$bin" --db demo.sqlite list | grep '"state":"ready"'
+          "$bin" --db demo.sqlite complete demo-ready
+          "$bin" --db demo.sqlite events | grep '"state":"completed"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotmail-automation-${{ matrix.os }}
+          path: |
+            target/release/dotmail-automation
+            target/release/dotmail-automation.exe
+          if-no-files-found: error
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses sources

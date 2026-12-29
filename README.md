@@ -6,7 +6,7 @@
 
 **让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
 
-An event-first Agent Skill for inexpensive, durable automation and task resumption. Windows-first examples, portable Python core, optional Gmail → Dotmail wake-up. No always-on AI, public listener, dashboard or heavyweight workflow server.
+An event-first Agent Skill for inexpensive, durable automation and task resumption. Windows-first examples, portable Rust CLI, optional Gmail → Dotmail wake-up. No always-on AI, public listener, dashboard or heavyweight workflow server.
 
 > 本项目与 OpenAI、Google 无官方关联。Dotmail 是否支持邮件唤醒取决于你的账号和产品能力。没有 Dotmail 也可以使用本地监测、事件记录和其他经过授权的通知通道。
 
@@ -32,20 +32,21 @@ flowchart LR
 
 ## 首次使用（无需邮箱即可体验）
 
-1. 安装 Python 3.11+；推荐 [uv](https://docs.astral.sh/uv/)。
+1. 新用户以 Rust CLI 为主。源码构建需要 [Rust stable](https://rustup.rs/) 和平台 C 编译工具链。已有 Python 计划任务保持原入口，等本机验证通过再切换。
 2. 克隆此仓库并进入根目录。
 3. 在 PowerShell 执行下面的离线示例；它只读一个演示数值文件，不发邮件、不注册后台任务。
 
 ```powershell
 git clone https://github.com/l623174818/dotmail-automation.git
 cd dotmail-automation
-uv run --no-project --python 3.12 python -m unittest discover -s tests -v
+cargo test --locked
+cargo install --locked --path .
 Set-Content -Path demo-value.txt -Value 90
-uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite add examples/file-gate.json
-uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite tick
+dotmail-automation --db demo.sqlite add examples/file-gate.json
+dotmail-automation --db demo.sqlite tick
 Set-Content -Path demo-value.txt -Value 70
-uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite tick
-uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite list
+dotmail-automation --db demo.sqlite tick
+dotmail-automation --db demo.sqlite list
 ```
 
 此时任务应为 ready：阻塞已解除，准备恢复。邮件不是必需的。若演示数据库已存在，改用新的文件名。
@@ -66,13 +67,18 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 
 代码提供可运行的本地状态机、Windows 提交内存采样、文件数值采样、限定时长轮询、持久化单次通知状态，以及可选 Gmail API 适配器。真实邮件需你自己正常完成 OAuth 授权并验证接收；本项目不能替你创建 Dotmail 地址。邮箱、令牌、私人任务状态和采样证据均留在使用者自己的设备和凭据库。
 
+## Rust 验收与兼容性
+
+每个平台分别构建一个可执行文件，内置 SQLite。Linux 支持本地监测，Windows 另有提交率采样和 Gmail。旧版发布包没有 Rust CLI。执行 `dotmail-automation --help` 查看命令，详见[选型与迁移](dotmail-automation/references/rust.md)。
+
 ## 项目结构
 
 | 路径 | 用途 |
 |---|---|
 | `dotmail-automation/SKILL.md` | Agent 工作流程 |
-| `dotmail-automation/scripts/monitor.py` | 最小参考执行器 |
-| `dotmail-automation/scripts/gmail_sender.py` | 可选交互授权、标准邮件发送 |
+| `src/` | Rust CLI、数据库和合成测试 |
+| `dotmail-automation/scripts/monitor.py` | Python 兼容实现 |
+| `dotmail-automation/scripts/gmail_sender.py` | Python 兼容发信入口 |
 | `dotmail-automation/references/` | 首用、部署与设计指南 |
 | `examples/` | 无个人数据的任务模板 |
 | `tests/` | 状态、重启、去重、失败验收 |

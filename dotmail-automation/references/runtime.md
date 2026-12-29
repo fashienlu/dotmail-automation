@@ -1,29 +1,29 @@
 # Runtime / 运行与回收
 
-Python 3.11+，本地状态由 SQLite 保存。默认示例仅本地行为；不发信、不安装服务、不修改系统计划。控制参数通过 JSON 配置文件传入，禁止自由文本 shell 命令。
+dotmail-automation Rust CLI，本地状态由 SQLite 保存。默认示例仅本地行为；不发信、不安装服务、不修改系统计划。控制参数通过 JSON 配置文件传入，禁止自由文本 shell 命令。
 
 ## 例：等待内存恢复
 
 `examples/windows-memory.json` 使用 Windows GetPerformanceInfo 的 CommitTotal / CommitLimit（不是物理 RAM 使用率），要求连续 60 秒低于 85%，观察间隔不应超过 15 秒，最长 24 小时。
 
 ```powershell
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite add examples/windows-memory.json
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite watch --interval 5 --duration 120
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite list
+dotmail-automation --db tasks.sqlite add examples/windows-memory.json
+dotmail-automation --db tasks.sqlite watch --interval 5 --duration 120
+dotmail-automation --db tasks.sqlite list
 ```
 
 watch 时间到自动退出；尚在等待的任务由 OS 再次调用或用 tick。原生事件触发可直接调用 tick，使用同一 DB 以协调多个触发源。一个成熟的本地服务也可以调用 tick，无需另起服务。tick 会在过期时结束任务，也会在后续采样推翻 ready 时恢复 waiting。
 
 ## 一次性任务 / 计划任务
 
-Windows：任务计划程序新建仅本任务所有的任务；按需选择事件、开机、登录、时间触发器。指向绝对路径的 python.exe，参数为绝对路径 monitor.py、--db 绝对路径、tick 或 watch；起始目录为工作目录。使用当前普通用户。没有高频要求时仅需每分钟一次；若每 5 秒观察确有必要，用短生命周期 watch。避免 GUI 弹窗，设“如果任务已运行，不启动新实例”。日常轮询间隔不能大于配置的 max_gap_seconds；设置期限、运行超时、记录任务名。关机/睡眠窗口不能假装采样连续。Linux 采用 systemd user timer / path 或 cron；macOS 采用 launchd。需要真正瞬态采集则用对应事件源，不用 GUI 检测。
+Windows：任务计划程序新建仅本任务所有的任务；按需选择事件、开机、登录、时间触发器。新建任务指向 dotmail-automation.exe 的绝对路径，参数为 --db 绝对路径、tick 或 watch；起始目录为工作目录。使用当前普通用户。没有高频要求时仅需每分钟一次；若每 5 秒观察确有必要，用短生命周期 watch。避免 GUI 弹窗，设“如果任务已运行，不启动新实例”。日常轮询间隔不能大于配置的 max_gap_seconds；设置期限、运行超时、记录任务名。关机/睡眠窗口不能假装采样连续。Linux 采用 systemd user timer / path 或 cron；macOS 采用 launchd。需要真正瞬态采集则用对应事件源，不用 GUI 检测。
 
 ## 可选发送
 
 首先按 [onboarding.md](onboarding.md) 配置邮箱，随后对已授权任务运行：
 
 ```powershell
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite dispatch memory-ready
+dotmail-automation --db tasks.sqlite dispatch memory-ready
 ```
 
 dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不会发出其他任务；进入 sending 后不重复发。发送后若返回 accepted，等待用户或应用确认；如果状态为 unknown/sending，先人工核实实际送达情况。参考脚本不自动重发、没有自动 ACK 服务、不自动启动 AI 或构建程序。需要自动恢复时，接收端只能根据已登记的本地任务 ID、版本、权限和当下条件恢复。
@@ -31,11 +31,11 @@ dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不�
 ## 完成、取消与释放
 
 ```powershell
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite complete memory-ready
-python dotmail-automation/scripts/monitor.py --db tasks.sqlite cancel memory-ready
+dotmail-automation --db tasks.sqlite complete memory-ready
+dotmail-automation --db tasks.sqlite cancel memory-ready
 ```
 
 complete 代表操作者已核实真实结果；cancel 阻止未来发送，若外部发送已经开始无法撤回。完成后在系统任务计划程序中停止并删除**本任务专有**计划；共享计划只在没有活跃任务时停止。任务仍可在数据库中查看，删除前确认无需保留审计或重启恢复。一次简单的原生任务可以不使用该执行器。不要删除别的任务或业务进程。
 
 ## 状态记录与采样
-以 monitor.py --db STATE events 查看逐行 JSON。SQLite 事务同步记录任务 ID、状态和 UTC 写入时间，同一状态连续采样不增加事件。旧数据库自升级后开始记录，不补造历史。日志与数据库一起保留，使用非敏感 ID。watch 按单调时钟安排采样，跳过错过的时点，截止时刻不再开始新一轮。它不保证硬实时，也不会中断正在进行的读取。没有 waiting 任务时退出。中断后先检查 list 和 events，核对 sending 或 unknown 对应的实际投递情况，勿创建新 ID 重发。
+以 dotmail-automation --db STATE events 查看逐行 JSON。SQLite 事务同步记录任务 ID、状态和 UTC 写入时间，同一状态连续采样不增加事件。旧数据库自升级后开始记录，不补造历史。日志与数据库一起保留，使用非敏感 ID。watch 按单调时钟安排采样，跳过错过的时点，截止时刻不再开始新一轮。它不保证硬实时，也不会中断正在进行的读取。没有 waiting 任务时退出。中断后先检查 list 和 events，核对 sending 或 unknown 对应的实际投递情况，勿创建新 ID 重发。

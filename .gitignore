@@ -8,3 +8,4 @@ demo-value.txt
 client*.json
 credentials*.json
 token*.json
+/target/
