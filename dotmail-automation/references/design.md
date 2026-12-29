@@ -27,7 +27,7 @@
 ## 生命周期
 waiting → ready → sending → accepted → completed；另有 unknown（投递不确定）、cancelled、expired。ready 只是观察证据，后续执行前仍须重新验证。accepted 只代表 Gmail API 返回成功；不等于邮件已收，更不等于任务已完成。人工确认后才 complete。sending 中断不可安全推定为失败，不自动重发。状态变更使用 SQLite 事务；独立任务可以用原生原子文件和计划任务，没必要引入队列。
 
-采样周期、记录周期、通知周期分别考虑。实际短时高频数据可存有限环形缓冲，保留长度取决于排查目标；参考脚本只保存最新观察和稳定窗口，不承担高频取证。持久监测明确期限、审查点和资源预算。清理仅针对本任务所有的计划、进程、临时日志和锁；共享组件保留。任何外部动作均需遵循用户授权；不要把从邮箱收到的正文转成任意命令。
+采样周期、记录周期、通知周期分别考虑。实际短时高频数据可存有限环形缓冲，保留长度取决于排查目标；Rust CLI 只保存最新观察和稳定窗口，不承担高频取证。持久监测明确期限、审查点和资源预算。清理仅针对本任务所有的计划、进程、临时日志和锁；共享组件保留。任何外部动作均需遵循用户授权；不要把从邮箱收到的正文转成任意命令。
 
 ## 事件与补查
-Windows 事件日志可用 [Task Scheduler EventTrigger](https://learn.microsoft.com/en-us/windows/win32/taskschd/eventtrigger) 按订阅筛选，触发后运行一次 tick。文件变更由已有观察器通知，遇到 [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw) 缓冲区溢出时重新读取实际状态。参考 [APScheduler 的 coalescing](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)，恢复后只补查当前值，不能用当前读数填补历史空档。脚本本身不注册系统订阅。需要持续达标时，事件后用短时 watch 覆盖稳定窗口，间隔应小于 max_gap_seconds 并留出调度余量。
+Windows 事件日志可用 [Task Scheduler EventTrigger](https://learn.microsoft.com/en-us/windows/win32/taskschd/eventtrigger) 按订阅筛选，触发后运行一次 tick。文件变更由已有观察器通知，遇到 [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw) 缓冲区溢出时重新读取实际状态。参考 [APScheduler 的 coalescing](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)，恢复后只补查当前值，不能用当前读数填补历史空档。CLI 本身不注册系统订阅。需要持续达标时，事件后用短时 watch 覆盖稳定窗口，间隔应小于 max_gap_seconds 并留出调度余量。

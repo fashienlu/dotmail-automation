@@ -26,7 +26,7 @@ Windows：任务计划程序新建仅本任务所有的任务；按需选择事�
 dotmail-automation --db tasks.sqlite dispatch memory-ready
 ```
 
-dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不会发出其他任务；进入 sending 后不重复发。发送后若返回 accepted，等待用户或应用确认；如果状态为 unknown/sending，先人工核实实际送达情况。参考脚本不自动重发、没有自动 ACK 服务、不自动启动 AI 或构建程序。需要自动恢复时，接收端只能根据已登记的本地任务 ID、版本、权限和当下条件恢复。
+dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不会发出其他任务；进入 sending 后不重复发。发送后若返回 accepted，等待用户或应用确认；如果状态为 unknown/sending，先人工核实实际送达情况。CLI 不自动重发、没有自动 ACK 服务、不自动启动 AI 或构建程序。需要自动恢复时，接收端只能根据已登记的本地任务 ID、版本、权限和当下条件恢复。
 
 ## 完成、取消与释放
 

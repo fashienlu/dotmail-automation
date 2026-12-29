@@ -2,7 +2,7 @@
 
 [版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions)
 
-升级时将原技能目录改名为 `dotmail-automation`，再更新内容。先检查计划任务中的脚本路径，保留原数据库、虚拟环境和凭据标识。历史版本 v0.1.0 的压缩包仍使用旧目录结构。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
+当前主分支采用单一 Rust 运行时，不需要安装 Python。升级旧版时先按[迁移说明](dotmail-automation/references/rust.md)验证数据库副本与任务入口，保留旧版本和凭据用于回退；旧代码留在历史版本。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
 
 **让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
 
@@ -32,7 +32,7 @@ flowchart LR
 
 ## 首次使用（无需邮箱即可体验）
 
-1. 新用户以 Rust CLI 为主。源码构建需要 [Rust stable](https://rustup.rs/) 和平台 C 编译工具链。已有 Python 计划任务保持原入口，等本机验证通过再切换。
+1. 使用 Rust CLI。源码构建需要 [Rust stable](https://rustup.rs/) 和平台 C 编译工具链；也可下载同平台已经验收的构建产物。
 2. 克隆此仓库并进入根目录。
 3. 在 PowerShell 执行下面的离线示例；它只读一个演示数值文件，不发邮件、不注册后台任务。
 
@@ -57,7 +57,7 @@ dotmail-automation --db demo.sqlite list
 
 > 使用 dotmail-automation skill：当这个构建任务因为内存提交率超过阈值而等待时，建立可回收的观察任务，只在稳定恢复后通知我或恢复已授权的工作。
 
-Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skill，可直接阅读 [SKILL.md](dotmail-automation/SKILL.md) 并按相同步骤使用脚本。
+Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skill，可直接阅读 [SKILL.md](dotmail-automation/SKILL.md) 并按相同步骤使用 CLI。
 
 ## 需要邮件唤醒？
 
@@ -77,10 +77,8 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 |---|---|
 | `dotmail-automation/SKILL.md` | Agent 工作流程 |
 | `src/` | Rust CLI、数据库和合成测试 |
-| `dotmail-automation/scripts/monitor.py` | Python 兼容实现 |
-| `dotmail-automation/scripts/gmail_sender.py` | Python 兼容发信入口 |
 | `dotmail-automation/references/` | 首用、部署与设计指南 |
 | `examples/` | 无个人数据的任务模板 |
-| `tests/` | 状态、重启、去重、失败验收 |
+| `src/tests.rs` | 状态、重启、迁移、去重、失败验收 |
 
 MIT License. 贡献时请勿提交真实凭据、邮箱、Cookie、日志、私人设备或任务数据。

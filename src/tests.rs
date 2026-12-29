@@ -109,3 +109,58 @@ fn cancel_is_terminal() -> Result<()> {
     assert_eq!(state(&Connection::open(db)?), "cancelled");
     Ok(())
 }
+
+#[test]
+fn legacy_database_and_fresh_revalidation() -> Result<()> {
+    // The legacy runtime created this exact tasks table before event triggers were added.
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("legacy.sqlite");
+    let sample_path = temp.path().join("value.txt");
+    fs::write(&sample_path, "70")?;
+    let mut g = gate();
+    g.hold_seconds = 10.;
+    g.max_gap_seconds = 6.;
+    g.source = Source::NumberFile { path: sample_path };
+    {
+        let c = Connection::open(&path)?;
+        c.execute_batch("CREATE TABLE tasks (
+id TEXT PRIMARY KEY, config TEXT NOT NULL, expires REAL NOT NULL,
+state TEXT NOT NULL DEFAULT 'waiting', first_ok REAL, last_sample REAL,
+value REAL, event_id TEXT, receipt TEXT)")?;
+        c.execute("INSERT INTO tasks(id,config,expires,state,first_ok,last_sample,value) VALUES(?,?,?,'waiting',1,6,70)", params![g.id, serde_json::to_string(&g)?, 100.])?;
+    }
+    let mut c = Connection::open(path)?;
+    c.execute_batch(include_str!("schema.sql"))?;
+    assert_eq!(state(&c), "waiting");
+    tick(&mut c, None, false, || 11., sample)?;
+    assert_eq!(state(&c), "ready");
+    assert!(tick(&mut c, Some("demo-ready"), true, || 30., sample)?.is_none());
+    assert_eq!(state(&c), "waiting");
+    tick(&mut c, None, false, || 35., sample)?;
+    tick(&mut c, None, false, || 40., sample)?;
+    assert_eq!(state(&c), "ready");
+    assert!(tick(&mut c, Some("demo-ready"), true, || 41., |_| Some(90.))?.is_none());
+    assert_eq!(state(&c), "waiting");
+    Ok(())
+}
+
+#[test]
+fn number_file_bounds_and_validation() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("value");
+    let source = Source::NumberFile { path: path.clone() };
+    assert_eq!(sample(&source), None);
+    fs::write(&path, "\u{feff}70")?;
+    assert_eq!(sample(&source), Some(70.));
+    fs::write(&path, "NaN")?;
+    assert_eq!(sample(&source), None);
+    fs::write(&path, "9".repeat(129))?;
+    assert_eq!(sample(&source), None);
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_commit_measurement_is_in_bounds() {
+    assert!((0.0..=100.0).contains(&commit().expect("Windows commit sensor")));
+}
