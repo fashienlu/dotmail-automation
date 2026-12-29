@@ -73,7 +73,15 @@ flowchart LR
 把下面这段话发给你**已经连接电脑、可执行本地任务的 AI 助手**。如果是 Dot，可直接在与它的对话中发送：
 
 ```text
-请根据 https://github.com/fashienlu/dotmail-automation 的首次配置手册，在我的电脑上安装并校验正式版 Dotmail Automation CLI、安装 Skill，带我完成 Gmail 和 Dotmail 的首次配置。需要我确认个人邮箱或 Google 授权时，请告诉我在哪个窗口点击什么按钮；不要代替我输入密码、批准授权或发送未确认的邮件。
+请根据以下项目的首次配置手册：
+https://github.com/fashienlu/dotmail-automation
+
+在我的电脑上安装并校验正式版 Dotmail Automation CLI、
+安装 Skill，带我完成 Gmail 和 Dotmail 的首次配置。
+
+需要我确认个人邮箱或 Google 授权时，
+请告诉我在哪个窗口点击什么按钮；
+不要代替我输入密码、批准授权或发送未确认的邮件。
 ```
 
 助手可以完成软件下载、校验、安装和验证路径；你只需要完成下面的账号确认及正常授权。它不能替你获得额外的账号权限，也不会因为接入项目就自动获得发信授权。
