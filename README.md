@@ -1,12 +1,12 @@
 # Dotmail Automation Skill
 
-[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions) · [更新记录](CHANGELOG.md)
-
-当前版本采用单一 Rust 运行时，不需要安装 Python。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
+Dotmail Automation 是一个面向 AI 助手的事件驱动自动化技能。它将任务等待、条件监测和重复检查交给系统事件、定时器与本地脚本；当已授权的任务满足条件时，通过 Gmail → Dotmail 通知并唤醒 Dot，让它恢复任务或进行必要判断。无需让 AI 高频轮询和持续等待，也可以独立用于本地监测。
 
 **让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
 
-An event-first Agent Skill for inexpensive, durable automation and task resumption. Windows-first examples, portable Rust CLI, optional Gmail → Dotmail wake-up. No always-on AI, public listener, dashboard or heavyweight workflow server.
+Dotmail Automation is an event-driven automation skill for AI agents. It delegates waiting, condition monitoring and repetitive checks to local automation, then sends a Gmail → Dotmail wake-up signal when an authorized task is ready to resume. This avoids frequent AI polling and also works for standalone local monitoring.
+
+[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions) · [更新记录](CHANGELOG.md)
 
 > 本项目与 OpenAI、Google 无官方关联。Dotmail 是否支持邮件唤醒取决于你的账号和产品能力。没有 Dotmail 也可以使用本地监测、事件记录和其他经过授权的通知通道。
 
