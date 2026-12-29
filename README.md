@@ -1,218 +1,190 @@
 # Dotmail Automation Skill
 
-Dotmail Automation 是一个面向 AI 助手的事件驱动自动化技能。它将任务等待、条件监测和重复检查交给系统事件、定时器与本地脚本；当已授权的任务满足条件时，通过 Gmail → Dotmail 通知并唤醒 Dot，让它恢复任务或进行必要判断。无需让 AI 高频轮询和持续等待，也可以独立用于本地监测。
+Dot 擅长理解复杂的自然语言任务、制定计划、处理例外并给出判断；但持续等待资源释放、反复查询一个数值或监测系统事件，并不需要模型每隔几秒重新推理。
 
-**让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
+**Dotmail Automation** 将这部分工作交给低成本的系统自动化，为 Dot 提供一个按需唤醒机制：脚本持续检查已授权的条件，真正满足后才通过 Gmail → Dotmail 发送通知，由 Dot 复核、判断或继续任务。
 
-Dotmail Automation is an event-driven automation skill for AI agents. It delegates waiting, condition monitoring and repetitive checks to local automation, then sends a Gmail → Dotmail wake-up signal when an authorized task is ready to resume. This avoids frequent AI polling and also works for standalone local monitoring.
+> 让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。
 
-[版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions) · [更新记录](CHANGELOG.md)
+**[开始使用｜无需编程](#首次使用无需编程)** · [版本发布](https://github.com/fashienlu/dotmail-automation/releases) · [持续集成](https://github.com/fashienlu/dotmail-automation/actions) · [更新记录](CHANGELOG.md)
 
-> 本项目与 OpenAI、Google 无官方关联。Dotmail 是否支持邮件唤醒取决于你的账号和产品能力。没有 Dotmail 也可以使用本地监测、事件记录和其他经过授权的通知通道。
+## Dot 与本地自动化，各司其职
 
-## 首次使用：从零安装并接通 Gmail → Dotmail
+| Dot / AI 助手 | 系统事件、定时器与本地脚本 |
+| :--- | :--- |
+| **擅长理解与判断**：拆解复杂目标，理解上下文，制定规则，解决例外。 | **擅长等待与执行**：稳定开展重复检查，按明确规则核验条件，记录状态。 |
+| **不必持续空转**：长时间等待和高频重复查询会消耗模型额度与交互时间。 | **低模型成本运行**：在本地使用事件或受控采样，可在不唤醒 AI 的情况下持续观察。 |
+| **只在需要时介入**：收到有效通知后核实事实、决定下一步。 | **一次有效触发**：持久化任务状态、去重并发出通知；任务完成、过期或取消后收回专属资源。 |
 
-本指南使用 Windows x64 的 Rust 0.2.0 CLI。完整操作说明也可单独阅读[首次配置手册](dotmail-automation/references/onboarding.md)。Linux x64 可以使用本地监测，但不能用当前版本发送 Gmail。Skill 是可选的工作流程说明；它不是邮箱，也不需要另接模型 API。
+例如，Dot 发现某项工作被内存提交率阻塞，可以让本地监测等待指标连续达标，而不必反复询问系统。条件真正满足时才通知 Dot 继续判断和处理。
 
-**费用：**项目使用 MIT 许可证，不收订阅费。Google Workspace API 的 [Standard Tier](https://developers.google.com/workspace/guides/quota-usage-tiers) 默认在公布额度内免费，不需要绑定 Cloud Billing 或信用卡。无需开启付费 Scaled Tier。Gmail 本身仍有账户和发送限制。本项目不提供 ChatGPT/Dotmail 订阅，能否使用邮件唤醒取决于你的 ChatGPT 账户是否具备该功能。
+## 工作原理
 
-### 1. 安装 Rust CLI（无需编译）
-
-进入 [v0.2.0 正式发布页](https://github.com/fashienlu/dotmail-automation/releases/tag/v0.2.0)。Windows x64 直接运行下面的 PowerShell 代码即可下载本人电脑上的二进制、核对 SHA-256、安装到当前用户目录。不需要管理员权限，不安装后台服务。此构建未签名；来源及哈希都核实后再运行。
-
-```powershell
-$release = 'https://github.com/fashienlu/dotmail-automation/releases/download/v0.2.0'
-$root = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill'
-$bin = Join-Path $root 'bin'
-New-Item -ItemType Directory -Path $bin -Force | Out-Null
-$download = Join-Path $root 'dotmail-automation-windows-x64.exe'
-$checksums = Join-Path $root 'SHA256SUMS.txt'
-Invoke-WebRequest "$release/dotmail-automation-windows-x64.exe" -OutFile $download
-Invoke-WebRequest "$release/SHA256SUMS.txt" -OutFile $checksums
-$line = Get-Content -LiteralPath $checksums | Where-Object { $_ -match '^[0-9a-f]{64}\s+dotmail-automation-windows-x64\.exe$' }
-if (@($line).Count -ne 1) { throw '找不到正确的校验值' }
-$expected = ($line -split '\s+')[0]
-$actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
-if ($actual -ne $expected) { throw 'SHA-256 不匹配，停止安装' }
-$cli = Join-Path $bin 'dotmail-automation.exe'
-if (Test-Path -LiteralPath $cli) {
-    if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne $expected) {
-        throw '此目录已有其他版本，请先备份并停止相关任务，不直接覆盖'
-    }
-} else {
-    Copy-Item -LiteralPath $download -Destination $cli
-}
-& $cli --version
+```mermaid
+flowchart TB
+    A["Dot：理解任务、定义条件与期限"] --> B["系统事件 / 定时器 / 有界本地监测"]
+    B --> C{"真实条件已满足？"}
+    C -->|未满足| B
+    C -->|已满足| D["复核条件 · 持久化状态 · 去重"]
+    D --> E{"需要 AI 判断？"}
+    E -->|不需要| F["本地执行与验证"]
+    E -->|需要| G["Gmail API 发送一次通知"]
+    G --> H["Dotmail 接收信号"]
+    H --> I["Dot 复核事实、判断和处理"]
+    F --> J["确认实际结果"]
+    I --> J
+    J --> K["关闭专属任务、释放监听和锁"]
+    B -->|过期 / 取消| K
 ```
 
-期望输出：`dotmail-automation 0.2.0`。不要覆盖运行中的任务或正在使用的可执行文件。其他平台可从发布页下载对应 x64 CLI，或从源码构建；Linux 的本地监测方法见 [运行指南](dotmail-automation/references/runtime.md)。
+- **条件优先**：原生事件 → 系统定时任务 → 有界本地轮询 → 云端轮询。按事件可靠性、所需精度和设备在线状况选择，避免无意义的模型查询。
+- **可靠且可终止**：持久化任务 ID、状态与期限，发信前重新核验；防重复发送，完成、过期或取消后释放专属资源。发送由已授权的调度器调用 CLI 的 dispatch，实现需先配置触发器，而不是自动注册常驻任务。
+- **实际边界**：采样精度受数据源、调度和设备状态影响，不承诺捕获每次瞬间变化；Gmail API 接受不等于邮件立即送达，也不等于 Dot 已唤醒。真实收件及任务结果必须分别验证。
 
-后续命令使用 `$cli` 和 `$root`，无需修改 PATH；若重新打开 PowerShell，先运行：
+*Dotmail Automation separates AI reasoning from repetitive local monitoring. Verified conditions trigger one authorized notification when AI judgment is needed, with persistent state, deduplication and explicit task cleanup.*
 
-```powershell
-$root = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill'
-$cli = Join-Path $root 'bin\dotmail-automation.exe'
-& $cli --help
-```
+> 本项目与 OpenAI、Google 无官方关联。Dotmail 邮件唤醒取决于你的账号和产品能力；没有 Dotmail，也可以使用本地监测、事件记录和其他经过授权的通知通道。
 
-#### 可选：安装 Skill
-
-在 [GitHub 主分支](https://github.com/fashienlu/dotmail-automation) 点击 Code → Download ZIP，解压后将里面名称为 `dotmail-automation`、含 `SKILL.md` 和 `references` 的完整技能子目录复制到支持 Agent Skills 的客户端中。Codex 默认位置为 `$HOME/.codex/skills/dotmail-automation`（若设有 CODEX_HOME，使用该目录下的 skills）。其他客户端按其技能导入说明操作；无需为 CLI 安装 Skill。已存在同名 Skill 时先备份并核对，不覆盖正在使用的旧任务。
-
-### 2. 获取并验证自己的 Dotmail 地址
-
-1. 打开本人 ChatGPT 中的 Dot/个人助理，在其邮件功能或相关设置中查找**自己的 Dotmail 收件地址**，完整复制。若当前产品界面未提供地址或邮件接入，本项目不能开通该功能；不要猜地址或使用别人的邮箱。
-2. 从你自己的 Gmail 手工发送一封不含隐私内容的测试邮件到该地址，例如主题「Dotmail 手动测试」，正文「请只回复已收到」。确认 Dot 能收到并在相应 ChatGPT 会话中响应。这样先把邮件收件与 Gmail API 授权问题分开。
-3. 记下已核验的 Dotmail 地址，稍后在本机 setup 的隐藏输入中填写两遍。不要把 Gmail 密码、OAuth JSON、令牌或真实地址提交到仓库、聊天室、日志。
-
-邮件只用作通知和判断信号，不是任意命令执行入口。接收端应核对本人发送身份、任务 ID、版本、有效期及实际条件。
-
-### 3. 在 Google Cloud 创建个人 Gmail API 应用
-
-这不是申请 OpenAI API Key，也不是 ChatGPT Gmail 插件：每位用户创建并授权自己的 Google OAuth Desktop Client。
-
-1. 登录自己的 [Google Cloud Console](https://console.cloud.google.com/)。在顶部项目选择器点「新建项目」，命名例如 `Dotmail Automation` 后创建；个人账号无需选择组织。也可打开 [新建项目](https://console.cloud.google.com/projectcreate)。创建后确保选中该项目。
-2. 在 [Gmail API 服务页面](https://console.cloud.google.com/apis/library/gmail.googleapis.com) 点击「启用（Enable）」。保留默认的 Standard Tier；本工具不需要开通 Billing 或付费 API 档位。
-3. 打开 Google Cloud 的 [Google Auth Platform](https://console.cloud.google.com/auth/overview)，如出现 Get Started，启动配置。
-   - **Branding（品牌）**：应用名填自己可识别的名字，如 Dotmail Automation；用户支持邮箱、开发者联系邮箱均选择自己的 Gmail；保存。
-   - **Audience（受众）**：个人 Gmail 选择 External（外部），保留 Testing（测试）状态。到 Test users（测试用户）→ Add users，加入你稍后用来授权的 Gmail 地址并保存。个人自用无需为此把应用正式对外发布。
-   - **Data Access（数据访问）**：点击 Add or remove scopes，选中或手工添加 `https://www.googleapis.com/auth/gmail.send`，保存。只需要发信权限，不添加读取邮件、修改邮件、完整邮箱访问等范围。
-   - 官方参考：[配置 OAuth 同意屏幕](https://developers.google.com/workspace/guides/configure-oauth-consent)、[Gmail OAuth 权限](https://developers.google.com/workspace/gmail/api/auth/scopes)。
-4. 打开 Google Auth Platform 的 **Clients（客户端）** → Create client（创建客户端），应用类型选择 **Desktop app（桌面应用）**，名称可以是 `Dotmail Automation Desktop`，创建。点击下载 JSON。注意不是 Web application、Android 类型、API Key 或 Service account；客户端 JSON 的顶层应为 `installed`。不要上传文件内容来求助。
-5. 将下载的 JSON 保存到仓库外的私人目录。可使用下列命令将你刚下载的文件复制为 `client.json`；命令不会显示文件内容，不需要预先有此文件。
-
-```powershell
-$root = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill'
-$cli = Join-Path $root 'bin\dotmail-automation.exe'
-New-Item -ItemType Directory -Path $root -Force | Out-Null
-$downloadedJson = (Read-Host '输入刚下载的 Desktop OAuth JSON 完整路径（不要包含引号）').Trim('"')
-if (-not (Test-Path -LiteralPath $downloadedJson -PathType Leaf)) { throw '找不到下载的 JSON' }
-$client = Join-Path $root 'client.json'
-if (Test-Path -LiteralPath $client) { throw '已存在 client.json，请确认是否复用，不要直接覆盖' }
-Copy-Item -LiteralPath $downloadedJson -Destination $client
-Test-Path -LiteralPath $client
-```
-
-期望输出 `True`。若你选择自己的其他私人保存位置，在后续 setup 的 `--client` 后使用你真实保存的完整路径（不要用本文示例地址代替）。已确认的 Desktop 客户端可以复用。
-
-外部测试应用使用 Gmail 敏感范围时，Google 通常在 **7 天**后使刷新令牌失效，届时需重新授权。这是测试模式规则，不需要为解除它购买 API。只有确实需要更广泛生产使用时才评估 Google 的发布、验证与管理要求。详见 [OAuth 令牌过期规则](https://developers.google.com/identity/protocols/oauth2#expiration)。
-
-### 4. 首次授权（只需在本机正常执行）
-
-回到 PowerShell（普通交互终端），运行：
-
-```powershell
-$root = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill'
-$cli = Join-Path $root 'bin\dotmail-automation.exe'
-& $cli setup --client (Join-Path $root 'client.json')
-```
-
-1. 终端提示 `Your verified Dotmail address:`，输入步骤 2 已验证的**自己的 Dotmail 地址**，回车；`Repeat address:` 再输入同一地址。输入是不回显的，属正常行为。
-2. CLI 自动打开浏览器（本机临时 IPv4 回环地址用于 OAuth 返回），请在 **180 秒**内选择步骤 3 加入测试用户的正确 Gmail 账号，核对刚创建的应用名称及仅 Gmail 发信的授权权限，再同意。不能核实应用/帐号，或被 Google/组织明确阻止时请停止，不要给予额外权限。
-3. 浏览器回调成功后回到终端，应看到 `Send-only profile saved in Windows Credential Manager`。setup 不发送任何邮件。若浏览器超时，请重新运行命令并完成交互。
-4. 本机刷新令牌及收件地址存储于当前 Windows 用户的 Credential Manager（独立条目 `dotmail-automation / rust-gmail-send-v1`），不是写到此仓库或明文文件。客户端 JSON 仍由你保存在私人目录。
-
-OAuth 授权范围不包括读取 Gmail；程序不会代你核对被选择的 Gmail 账号，请本人确认。后台计划任务需要由同一个有权限访问该凭据库的 Windows 用户运行。Linux 发信功能暂不支持，没有明文回退。
-
-### 5. 发送一次测试并在 ChatGPT 验收
-
-只在已核验收件地址和授权后发送一封无私人信息的测试邮件：
-
-```powershell
-& $cli send --subject 'Dotmail 自动化连接测试' --body '这是我授权的测试，请只回复已收到。'
-```
-
-期望终端显示 `Gmail accepted: <消息 ID>; verify delivery separately`。这仅证明 Gmail API 接受了请求。请依次核对：
-
-- 在被授权的 Gmail 网页确认「已发送」中的主题、目标地址一致。
-- 在 ChatGPT 对应 Dot 会话核对是否收到邮件、是否产生验证回复。没有回复并不自动等于发信失败，先检查真实收件和产品功能。
-- 确认链路可用后，再接入定时任务或事件监测，避免对测试邮件反复重发。附件可以用 `--attachment "完整文件路径"` 重复指定，总大小上限 8 MiB；仅发经本人授权的文件。
-
-`send` 与监控的 `dispatch` 均使用 setup 时保存的收件地址，不需要在每条命令携带地址或密钥。新版本的本地状态机、发送构建和模拟接口已通过 CI；每个人的真实邮件收件与 ChatGPT 唤醒仍须本人验收。
-
-### 6. 排障、持续授权与撤销
-
-| 现象 | 怎么检查 |
-|---|---|
-| 找不到 CLI | 重新设置上面的 `$root`、`$cli`，用 `& $cli --version` 验证路径；不要仅依赖 PATH。 |
-| 找不到 JSON/客户端格式错误 | 用 `Test-Path -LiteralPath $client` 检查刚保存的文件；从正确 Google Cloud 项目下载 Desktop app JSON，不用 Web JSON。 |
-| Google 显示 access_denied / 应用被阻止 | 确认当前项目和 Gmail API、Audience 为 External/Testing、所选 Gmail 在 Test users 中、权限仅 gmail.send；如仍受组织或平台限制，联系管理员，不绕过。 |
-| 浏览器没有返回终端 | 在本人 Windows 桌面交互运行 setup，180 秒内授权；检查浏览器是否能访问 Google 和本地回环。不要关闭系统防护来强行完成。 |
-| 一周后发送失效 / 授权过期 | 外部 Testing 刷新令牌通常 7 天失效；用同一 Desktop 客户端 JSON 重新运行 setup。 |
-| 发送失败或回执不明确 | 先确认网络、Google API 已启用、账号授权有效，检查 Gmail「已发送」与 ChatGPT 收件；不要为了重试改任务 ID 或反复发送。 |
-| Gmail 接受但 ChatGPT 没回应 | 用步骤 2 手动邮件测试分离收件和 OAuth 问题，确认账号具有 Dotmail 邮件能力，不把 API 接受当作 AI 唤醒成功。 |
-| 计划任务后台失败 | 检查任务是否使用实际授权的 Windows 用户、CLI 和数据库绝对路径、是否能读当前用户 Credential Manager。 |
-
-不再需要发信时，先停止专属于此任务的邮件触发器，再执行：
-
-```powershell
-& $cli revoke-local
-```
-
-这仅清除本机凭据，不等于撤销服务端权限。要彻底撤销，前往 [Google 账号第三方连接](https://myaccount.google.com/connections) 取消对此应用的授权。请不要误撤销仍在使用同一个 OAuth 客户端的其他任务。
-
-### 7. 接入已有触发器
-
-查看 [运行指南](dotmail-automation/references/runtime.md)，让受控事件、定时器或短时监测运行实际已授权任务。持久化任务 ID、修订版本、实际条件及回收期限；不让 AI 高频空转。接收端必须核验本地事实与授权，不能猜测独立 ACK API。
-
-## 设计
+## 首次使用（无需编程）
 
 ```mermaid
 flowchart LR
-  A[任务暂停 / 重复工作] --> B{规则能确定吗}
-  B -->|能| C[系统事件 / 定时器 / 本地脚本]
-  B -->|不能| D[AI]
-  C --> E[验证条件 + 保存状态]
-  E -->|条件未满足| C
-  E -->|确定性操作| F[本地执行与验证]
-  E -->|需 AI 判断| G[单次通知 / Gmail API]
-  G --> H[Dotmail / 用户]
-  H --> D
-  D --> I[确认完成]
-  F --> I
-  I --> J[回收监听 / 任务 / 日志]
+    A["Agent<br/>安装"] --> B["本人<br/>确认 Dotmail"]
+    B --> C["本人<br/>Google Cloud 配置"]
+    C --> D["本人<br/>正常授权"]
+    D --> E["Agent + 本人<br/>测试收件"]
 ```
 
-默认优先：原生事件 → 系统定时任务 → 有界本地轮询 → 云端轮询。依据事件是否可靠、所需精度和设备在线情况取舍；不是强制的固定排序。高频采样、记录、通知分别设置，只有有价值的状态变化才唤醒 AI。
+### 先确认三个条件
 
-## 离线试运行（无需邮箱）
+| 需要 | 说明 |
+| :--- | :--- |
+| 一台 Windows x64 电脑 | Gmail 唤醒目前只支持 Windows。Linux x64 可使用本地监测。 |
+| Gmail 和 Dotmail | 拥有可正常收发邮件的 Gmail，并且个人 ChatGPT Dot 已提供邮件接入。 |
+| 可操作电脑的 AI 助手 | 例如连接了本机执行能力的 Dot，或支持 Agent Skills 的客户端。仅能聊天、不能访问本机的 AI 需要先连接电脑。 |
 
-1. 克隆此仓库并进入根目录（也可解压网页下载的源码 ZIP）。
-2. Windows 已安装 release CLI 的用户可以直接运行下面的离线示例；它只读演示数值文件，不发邮件、不注册后台任务。
+本项目开源免费，不需要另购模型 API、OpenAI API Key 或本工具订阅。Google Workspace API 的 [Standard Tier](https://developers.google.com/workspace/guides/quota-usage-tiers) 在公布的限额内免费，无需绑定 Cloud Billing 或信用卡。Dotmail 邮件接入能否使用则取决于你的 ChatGPT 账号。
 
-```powershell
-git clone https://github.com/fashienlu/dotmail-automation.git
-cd dotmail-automation
-$cli = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill\bin\dotmail-automation.exe'
-Set-Content -Path demo-value.txt -Value 90
-& $cli --db demo.sqlite add examples/file-gate.json
-& $cli --db demo.sqlite tick
-Set-Content -Path demo-value.txt -Value 70
-& $cli --db demo.sqlite tick
-& $cli --db demo.sqlite list
-```
+### 1. 让 AI 助手完成安装
 
-此时任务应为 ready：阻塞已解除，准备恢复。邮件不是必需的。若演示数据库已存在，改用新的文件名。
+把下面这段话发给你**已经连接电脑、可执行本地任务的 AI 助手**。如果是 Dot，可直接在与它的对话中发送：
 
-## 作为 Skill 使用
+> 请根据 https://github.com/fashienlu/dotmail-automation 的首次配置手册，在我的电脑上安装并校验正式版 Dotmail Automation CLI、安装 Skill，带我完成 Gmail 和 Dotmail 的首次配置。需要我确认个人邮箱或 Google 授权时，请告诉我在哪个窗口点击什么按钮；不要代替我输入密码、批准授权或发送未确认的邮件。
 
-将整个 `dotmail-automation/` 目录放进你的 Agent 的 skills 目录。Codex 可放在 `$HOME/.codex/skills/dotmail-automation`（如果配置了 CODEX_HOME，则使用其 skills 目录）。启动新的会话后，提示：
+助手可以完成软件下载、校验、安装和验证路径；你只需要完成下面的账号确认及正常授权。它不能替你获得额外的账号权限，也不会因为接入项目就自动获得发信授权。
 
-> 使用 dotmail-automation skill：当这个构建任务因为内存提交率超过阈值而等待时，建立可回收的观察任务，只在稳定恢复后通知我或恢复已授权的工作。
+如果没有可使用电脑的 Agent，也可以按[手动安装与详细配置手册](dotmail-automation/references/onboarding.md)操作。当前下载的是命令行工具，**双击可执行文件不会自动打开图形化安装或授权界面**；请不要把它当普通安装包。该发行版包含 Windows/Linux 可执行文件与校验和。
 
-Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skill，可直接阅读 [SKILL.md](dotmail-automation/SKILL.md) 并按相同步骤使用 CLI。
+### 2. 确认自己的 Dotmail 地址
 
-## 进阶与参考
+打开自己的 ChatGPT Dot 对话，查看它提供的邮件地址或邮箱连接功能；也可以直接问你的 Dot：“我的 Dotmail 收件地址是什么？如果我的账户没有这项功能，请告诉我。”
 
-- [首次配置 Gmail / Dotmail：完整步骤](dotmail-automation/references/onboarding.md)
-- [本地监测、计划任务和清理](dotmail-automation/references/runtime.md)
-- [设计取舍、参考项目与可靠性](dotmail-automation/references/design.md)
+1. 复制已经确认属于自己的 **Dotmail 地址**。
+2. 在自己的 Gmail 点击撰写，收件人填写该地址，主题「连接测试」，正文「请只回复已收到」。
+3. 发送后回到对应 ChatGPT Dot 会话，确认能收到测试邮件并回应。
 
-代码提供可运行的本地状态机、Windows 提交内存采样、文件数值采样、限定时长轮询、持久化单次通知状态，以及可选 Gmail API 适配器。真实邮件需你自己正常完成 OAuth 授权并验证接收；本项目不能替你创建 Dotmail 地址。邮箱、令牌、私人任务状态和采样证据均留在使用者自己的设备和凭据库。
+如果没有 Dotmail 地址或无法收到邮件，先不要设置邮件自动化。你仍可以使用本地监测。不要猜地址，也不要使用他人的邮箱。
 
-## Rust 验收与兼容性
+### 3. 在 Google Cloud 创建免费发信应用
 
-每个平台分别构建一个可执行文件，内置 SQLite。Linux 支持本地监测，Windows 另有提交率采样和 Gmail。需要从源码构建时安装 [Rust stable](https://rustup.rs/) 与平台 C 编译工具链，再在仓库根目录运行 `cargo test --locked`、`cargo install --locked --path .`。执行 `dotmail-automation --help` 查看命令，详见[运行指南](dotmail-automation/references/runtime.md)和[设计说明](dotmail-automation/references/design.md)。
+下面是一份菜单导航。界面语言可能随你的 Google 设置略有不同；英文和中文菜单名对应，链接指向 Google 官方页面，而不是模拟截图。
+
+| 操作顺序 | 进入页面 | 完成后应见到 |
+| :---: | :--- | :--- |
+| **①** | [Google Cloud 新建项目](https://console.cloud.google.com/projectcreate) | 创建并选中自己的项目 |
+| **②** | [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) | API 已启用 |
+| **③** | [Google Auth Platform](https://console.cloud.google.com/auth/overview) | 应用品牌、测试用户及仅发信权限已配置 |
+| **④** | 同一 Google Auth Platform 的 Clients | 下载 Desktop app 的 OAuth JSON |
+
+#### ① 创建项目
+
+- 登录 [Google Cloud Console](https://console.cloud.google.com/)，使用自己的 Gmail 账号。
+- 点顶部项目菜单 → **新建项目（New Project）**。
+- 项目名称填 `Dotmail Automation`，个人账号选无组织（如有该选项），点 **创建（Create）**。
+- 创建完毕，在顶部选择刚创建的项目。
+
+#### ② 启用 Gmail API
+
+- 打开 [Gmail API 服务页](https://console.cloud.google.com/apis/library/gmail.googleapis.com)，确认顶栏仍显示刚创建的项目。
+- 点 **启用（Enable）**。
+- 保留默认 Standard Tier，无需开通付费档位或绑卡。
+
+#### ③ 配置 Google Auth Platform
+
+打开 [Google Auth Platform](https://console.cloud.google.com/auth/overview)，第一次进入如看到 **Get Started**（开始），按提示开始配置。
+
+| 左侧菜单 | 你需要填写 |
+| :--- | :--- |
+| **Branding（品牌）** | 应用名称：Dotmail Automation；用户支持邮箱、开发者联系邮箱：本人的 Gmail；保存。 |
+| **Audience（受众）** | 个人 Gmail 选择 External（外部）；保持 Testing（测试）；进入 Test users → Add users，将你的 Gmail 加入并保存。 |
+| **Data Access（数据访问）** | Add or remove scopes，搜索并只添加下面这一项发信权限，保存。 |
+
+唯一需要的 Google API 权限（可复制）：
+
+**https://www.googleapis.com/auth/gmail.send**
+
+它用于发送邮件，不需要读取、修改或完整邮箱访问。这里不是 API Key，也不是现成的 ChatGPT Gmail 插件。
+
+#### ④ 创建 Desktop 客户端并下载 JSON
+
+- Google Auth Platform 左侧进入 **Clients（客户端）**。
+- 点 **Create client（创建客户端）**。
+- Application type 选择 **Desktop app（桌面应用）**，名称填写 Dotmail Automation Desktop，点创建。
+- 点 **Download JSON（下载 JSON）**，保留下载的文件。
+- 告诉帮助你安装的本地 Agent：“我已下载 Desktop OAuth 客户端 JSON，请从下载文件夹找到它，保存在项目外的私人目录，并继续首次授权。”
+
+不要打开 JSON 后把内容粘贴给别人，也不要上传到公开仓库。若你自行选择保存路径，Agent 应使用该实际文件。外部 Testing 模式使用 Gmail 权限的刷新令牌通常 **7 天**后失效，届时重新授权即可，并不需要购买 API。
+
+需要官方帮助时： [Google OAuth 配置说明](https://developers.google.com/workspace/guides/configure-oauth-consent) · [权限范围](https://developers.google.com/workspace/gmail/api/auth/scopes) · [令牌有效期](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+### 4. 由助手启动首次授权，你亲自确认
+
+请告诉 Agent：“已创建并下载 Desktop OAuth JSON，使用我已核验的 Dotmail 地址进入首次授权。”
+
+接下来电脑上的操作是：
+
+| 你看到的内容 | 应该怎么做 |
+| :--- | :--- |
+| 终端提示 **Your verified Dotmail address** | 填自己的 Dotmail 地址并回车。 |
+| 终端提示 **Repeat address** | 再次填写同一地址。输入不回显是正常现象。 |
+| 浏览器中的 Google 授权页面 | 在 180 秒内选自己已添加到 Test users 的 Gmail，核对自己创建的应用，检查只有发信权限，再亲自同意。 |
+| 终端显示 **Send-only profile saved in Windows Credential Manager** | 本机授权已存储；此步骤本身不会发送邮件。 |
+
+如果身份或权限不符，或者 Google/组织明确阻止授权，请停下并检查配置，不绕过限制。以后由同一 Windows 用户运行任务，凭据保存在 Windows Credential Manager；不要在命令或日志中附带秘密。
+
+### 5. 验证完整链路
+
+让助手在你确认后发送**一封无私人信息的测试邮件**。按以下顺序核查：
+
+1. 终端返回 **Gmail accepted** 和消息 ID。
+2. 打开本人 Gmail 的 **已发送**，确认主题与收件地址正确。
+3. 回到 ChatGPT 中的 Dot 会话，检查是否收到相同邮件并作出回应。
+
+三个环节均验证通过以后，才启用自动化触发。Gmail API 接受只表示邮件请求被接受，不代表已送达或 Dot 已唤醒；回执不清楚时不要重复发送。
+
+### 6. 开始使用
+
+告诉 Dot 一个你希望观察或等待的任务，例如：
+
+> 当这个任务因内存提交率过高而暂停时，用本地自动化等待指标稳定恢复，再唤醒你核实是否可以继续。
+
+Agent 将创建有明确条件、期限、状态记录、去重及回收机制的本地任务。在真实任务结束后停止专属于该任务的监听，不需要你自己长期盯着数据。
+
+如果授权过期、Google 拒绝、邮件发出后没有收到回复，或需要撤销授权，请查看[完整配置与排障手册](dotmail-automation/references/onboarding.md)。该手册也提供全部可复制的 CLI 安装、授权及发信命令。暂时没有 Dotmail 的用户可按[本地试运行指南](dotmail-automation/references/runtime.md)独立体验监测功能。
+
+## 技术与进阶
+
+- **运行时：**Rust CLI + 内置 SQLite；Windows x64 支持系统提交率监测及 Gmail OAuth，Linux x64 支持本地监测。无需 Python 或常驻模型。
+- **授权：**Windows Credential Manager 保存本人 Gmail 发信授权，只申请 Gmail Send 权限；发信后需单独验证收件与任务结果。
+- **运行机制：**系统事件、定时器、有界采样、持久状态、条件复核、原子领取及受控回收。具体实现与边界详见对应文档。
+
+| 文档 | 用途 |
+| :--- | :--- |
+| [首次配置与排障](dotmail-automation/references/onboarding.md) | CLI 手动安装、OAuth 完整命令、邮件测试及错误处理 |
+| [本地监测与运行指南](dotmail-automation/references/runtime.md) | 离线任务试运行、计划任务、触发器、取消及回收 |
+| [SKILL.md](dotmail-automation/SKILL.md) | Agent 在实际工作中调用此技能的流程 |
+| [设计说明](dotmail-automation/references/design.md) | 技术选型、分工、事件与可靠性取舍 |
+| [更新记录](CHANGELOG.md) | 历史版本更新与兼容说明 |
 
 ## 项目结构
 
@@ -220,7 +192,7 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 |---|---|
 | `dotmail-automation/SKILL.md` | Agent 工作流程 |
 | `src/` | Rust CLI、数据库和合成测试 |
-| `dotmail-automation/references/` | 首用、部署与设计指南 |
+| `dotmail-automation/references/` | 使用与部署指南 |
 | `examples/` | 无个人数据的任务模板 |
 | `src/tests.rs` | 状态、重启、兼容性、去重、失败验收 |
 

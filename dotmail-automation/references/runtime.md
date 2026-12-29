@@ -4,11 +4,31 @@ dotmail-automation Rust CLI，本地状态由 SQLite 保存。默认示例仅本
 
 ## CLI 运行边界
 
-- 用 `dotmail-automation --version` 和 README 的离线示例验证可执行文件。PATH 未配置时使用安装目录的绝对路径。
+- 用 `dotmail-automation --version` 和本页的离线示例验证可执行文件。PATH 未配置时使用安装目录的绝对路径。
 - 文件或系统事件触发 `dotmail-automation --db STATE event ID`（同 `tick ID`），只核验该任务当前事实；错过事件后用 `tick` 补查活动任务。CLI 本身不注册服务。
 - `watch --interval 0.5 --duration 30`（别名 wait）的单位是秒，间隔 0.1–3600 秒，持续时间最长 86400 秒；无等待任务即退出。使用快速、可信的本机文件源，超出 max_gap_seconds 重新计算稳定窗口。
 - `list` 与 `events` 输出逐行 JSON。dispatch 在同一事务中复核条件、领取事件，在事务提交后发送网络请求，仅在已配置 Gmail 的 Windows 上调用；取消不能撤回已领取的发送。
 - 不读取、复制或删除别的凭据、数据库、共享任务。调整运行入口前先备份并验证副本，避免新旧进程同时使用相同任务库。
+
+## 离线试运行（不需要 Gmail）
+
+使用 [首次配置](onboarding.md) 中的安装方法；具备电脑执行权限的 Agent 可以代为执行。CLI 不在 PATH 时请使用所安装可执行文件的绝对路径。
+
+```powershell
+git clone https://github.com/fashienlu/dotmail-automation.git
+cd dotmail-automation
+$cli = Join-Path $env:LOCALAPPDATA 'DotAutomationSkill\bin\dotmail-automation.exe'
+Set-Content -Path demo-value.txt -Value 90
+& $cli --db demo.sqlite add examples/file-gate.json
+& $cli --db demo.sqlite tick
+Set-Content -Path demo-value.txt -Value 70
+& $cli --db demo.sqlite tick
+& $cli --db demo.sqlite list
+```
+
+新任务应为 ready：阻塞解除，准备恢复。演示只读取本地数值文件，不发送邮件、不创建后台任务。重复测试请使用新数据库名。Linux 使用对应平台可执行文件，选择等价终端命令。
+
+如果选择源码构建，先安装 [Rust stable](https://rustup.rs/) 和平台 C 编译工具链，然后在仓库根目录执行 `cargo test --locked`、`cargo install --locked --path .`。此项目也提供已验收的发布二进制，无需自行编译。
 
 ## 例：等待内存恢复
 
