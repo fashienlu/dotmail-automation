@@ -1,9 +1,9 @@
 ---
-name: dot-automation
+name: dotmail-automation
 description: Convert authorized recurring work, blocked tasks, and monitoring into bounded system events, timers or scripts; persist checkpoints and resume on verified conditions, optionally waking an AI via an authorized email channel.
 ---
 
-# Dot Automation
+# Dotmail Automation
 
 Use the smallest complete mechanism that can actually observe the condition. When a task blocks, waits for a reply, depends on an external state, needs repeated deterministic work, or would benefit from precise observation, actively consider automation before ending the turn. Do not create background work for unrelated goals or trivial questions.
 

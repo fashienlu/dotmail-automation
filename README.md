@@ -1,4 +1,8 @@
-# Dot Automation Skill
+# Dotmail Automation Skill
+
+[版本发布](https://github.com/l623174818/dotmail-automation/releases) · [持续集成](https://github.com/l623174818/dotmail-automation/actions)
+
+升级时将原技能目录改名为 `dotmail-automation`，再更新内容。先检查计划任务中的脚本路径，保留原数据库、虚拟环境和凭据标识。历史版本 v0.1.0 的压缩包仍使用旧目录结构。Gmail 发信仅支持 Windows Credential Manager，权限限于 `gmail.send`。
 
 **让系统等待，让脚本执行，让 AI 只在真正需要判断时介入。**
 
@@ -33,32 +37,32 @@ flowchart LR
 3. 在 PowerShell 执行下面的离线示例；它只读一个演示数值文件，不发邮件、不注册后台任务。
 
 ```powershell
-git clone https://github.com/l623174818/dot-automation-skill.git
-cd dot-automation-skill
+git clone https://github.com/l623174818/dotmail-automation.git
+cd dotmail-automation
 uv run --no-project --python 3.12 python -m unittest discover -s tests -v
 Set-Content -Path demo-value.txt -Value 90
-uv run --no-project --python 3.12 python dot-automation/scripts/monitor.py --db demo.sqlite add examples/file-gate.json
-uv run --no-project --python 3.12 python dot-automation/scripts/monitor.py --db demo.sqlite tick
+uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite add examples/file-gate.json
+uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite tick
 Set-Content -Path demo-value.txt -Value 70
-uv run --no-project --python 3.12 python dot-automation/scripts/monitor.py --db demo.sqlite tick
-uv run --no-project --python 3.12 python dot-automation/scripts/monitor.py --db demo.sqlite list
+uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite tick
+uv run --no-project --python 3.12 python dotmail-automation/scripts/monitor.py --db demo.sqlite list
 ```
 
 此时任务应为 ready：阻塞已解除，准备恢复。邮件不是必需的。若演示数据库已存在，改用新的文件名。
 
 ## 作为 Skill 使用
 
-将整个 `dot-automation/` 目录放进你的 Agent 的 skills 目录。Codex 可放在 `$HOME/.codex/skills/dot-automation`（如果配置了 CODEX_HOME，则使用其 skills 目录）。启动新的会话后，提示：
+将整个 `dotmail-automation/` 目录放进你的 Agent 的 skills 目录。Codex 可放在 `$HOME/.codex/skills/dotmail-automation`（如果配置了 CODEX_HOME，则使用其 skills 目录）。启动新的会话后，提示：
 
-> 使用 dot-automation skill：当这个构建任务因为内存提交率超过阈值而等待时，建立可回收的观察任务，只在稳定恢复后通知我或恢复已授权的工作。
+> 使用 dotmail-automation skill：当这个构建任务因为内存提交率超过阈值而等待时，建立可回收的观察任务，只在稳定恢复后通知我或恢复已授权的工作。
 
-Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skill，可直接阅读 [SKILL.md](dot-automation/SKILL.md) 并按相同步骤使用脚本。
+Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skill，可直接阅读 [SKILL.md](dotmail-automation/SKILL.md) 并按相同步骤使用脚本。
 
 ## 需要邮件唤醒？
 
-- [首次配置 Gmail / Dotmail：完整步骤](dot-automation/references/onboarding.md)
-- [本地监测、计划任务和清理](dot-automation/references/runtime.md)
-- [设计取舍、参考项目与可靠性](dot-automation/references/design.md)
+- [首次配置 Gmail / Dotmail：完整步骤](dotmail-automation/references/onboarding.md)
+- [本地监测、计划任务和清理](dotmail-automation/references/runtime.md)
+- [设计取舍、参考项目与可靠性](dotmail-automation/references/design.md)
 
 代码提供可运行的本地状态机、Windows 提交内存采样、文件数值采样、限定时长轮询、持久化单次通知状态，以及可选 Gmail API 适配器。真实邮件需你自己正常完成 OAuth 授权并验证接收；本项目不能替你创建 Dotmail 地址。邮箱、令牌、私人任务状态和采样证据均留在使用者自己的设备和凭据库。
 
@@ -66,10 +70,10 @@ Skill 不会自动获得任何授权。当前客户端若不支持自定义 Skil
 
 | 路径 | 用途 |
 |---|---|
-| `dot-automation/SKILL.md` | Agent 工作流程 |
-| `dot-automation/scripts/monitor.py` | 最小参考执行器 |
-| `dot-automation/scripts/gmail_sender.py` | 可选交互授权、标准邮件发送 |
-| `dot-automation/references/` | 首用、部署与设计指南 |
+| `dotmail-automation/SKILL.md` | Agent 工作流程 |
+| `dotmail-automation/scripts/monitor.py` | 最小参考执行器 |
+| `dotmail-automation/scripts/gmail_sender.py` | 可选交互授权、标准邮件发送 |
+| `dotmail-automation/references/` | 首用、部署与设计指南 |
 | `examples/` | 无个人数据的任务模板 |
 | `tests/` | 状态、重启、去重、失败验收 |
 

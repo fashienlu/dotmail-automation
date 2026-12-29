@@ -7,9 +7,9 @@ Python 3.11+，本地状态由 SQLite 保存。默认示例仅本地行为；不
 `examples/windows-memory.json` 使用 Windows GetPerformanceInfo 的 CommitTotal / CommitLimit（不是物理 RAM 使用率），要求连续 60 秒低于 85%，观察间隔不应超过 15 秒，最长 24 小时。
 
 ```powershell
-python dot-automation/scripts/monitor.py --db tasks.sqlite add examples/windows-memory.json
-python dot-automation/scripts/monitor.py --db tasks.sqlite watch --interval 5 --duration 120
-python dot-automation/scripts/monitor.py --db tasks.sqlite list
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite add examples/windows-memory.json
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite watch --interval 5 --duration 120
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite list
 ```
 
 watch 时间到自动退出；尚在等待的任务由 OS 再次调用或用 tick。原生事件触发可直接调用 tick，使用同一 DB 以协调多个触发源。一个成熟的本地服务也可以调用 tick，无需另起服务。tick 会在过期时结束任务，也会在后续采样推翻 ready 时恢复 waiting。
@@ -23,7 +23,7 @@ Windows：任务计划程序新建仅本任务所有的任务；按需选择事�
 首先按 [onboarding.md](onboarding.md) 配置邮箱，随后对已授权任务运行：
 
 ```powershell
-python dot-automation/scripts/monitor.py --db tasks.sqlite dispatch memory-ready
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite dispatch memory-ready
 ```
 
 dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不会发出其他任务；进入 sending 后不重复发。发送后若返回 accepted，等待用户或应用确认；如果状态为 unknown/sending，先人工核实实际送达情况。参考脚本不自动重发、没有自动 ACK 服务、不自动启动 AI 或构建程序。需要自动恢复时，接收端只能根据已登记的本地任务 ID、版本、权限和当下条件恢复。
@@ -31,8 +31,8 @@ dispatch 在发送前重新检查当前观察、过期以及稳定窗口；不�
 ## 完成、取消与释放
 
 ```powershell
-python dot-automation/scripts/monitor.py --db tasks.sqlite complete memory-ready
-python dot-automation/scripts/monitor.py --db tasks.sqlite cancel memory-ready
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite complete memory-ready
+python dotmail-automation/scripts/monitor.py --db tasks.sqlite cancel memory-ready
 ```
 
 complete 代表操作者已核实真实结果；cancel 阻止未来发送，若外部发送已经开始无法撤回。完成后在系统任务计划程序中停止并删除**本任务专有**计划；共享计划只在没有活跃任务时停止。任务仍可在数据库中查看，删除前确认无需保留审计或重启恢复。一次简单的原生任务可以不使用该执行器。不要删除别的任务或业务进程。

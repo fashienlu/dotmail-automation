@@ -9,18 +9,16 @@ from email.message import EmailMessage
 from pathlib import Path
 
 SCOPE = ["https://www.googleapis.com/auth/gmail.send"]
+# Stable keyring identity across the repository rename.
 SERVICE = "dot-automation-skill"
 PROFILE = "gmail-sender-v1"
 
 def secure_store():
-    import keyring
-    backend = keyring.get_keyring()
-    # Fail closed: reject plaintext, fail/null and unreviewed alternative backends.
-    allowed = ("keyring.backends.Windows", "keyring.backends.macOS",
-               "keyring.backends.SecretService", "keyring.backends.kwallet")
-    if not type(backend).__module__.startswith(allowed):
-        raise RuntimeError("Select a supported encrypted OS keyring backend")
-    return keyring
+    import sys
+    if sys.platform != "win32":
+        raise RuntimeError("Windows Credential Manager required")
+    from keyring.backends.Windows import WinVaultKeyring
+    return WinVaultKeyring()
 
 def build_message(recipient, subject, body, attachments=()):
     if not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", recipient):
@@ -74,6 +72,8 @@ def send(subject, body, attachments=()):
     if not data:
         raise RuntimeError("Run setup first")
     profile = json.loads(data)
+    if set(profile["credentials"].get("scopes") or ()) != set(SCOPE):
+        raise RuntimeError("Send-only profile required")
     creds = Credentials.from_authorized_user_info(profile["credentials"], scopes=SCOPE)
     if not creds.valid:
         creds.refresh(Request())

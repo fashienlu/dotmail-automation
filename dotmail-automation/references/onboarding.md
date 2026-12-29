@@ -11,19 +11,19 @@
 2. 在 API Library 启用 Gmail API。
 3. Google Auth Platform 配置应用品牌、受众及授权范围。外部应用测试模式需把你自己的 Google 帐号添加为测试用户；测试模式刷新令牌可能只有效七天，参考 [官方 OAuth 文档](https://developers.google.com/identity/protocols/oauth2/native-app)。不要申请读取邮件或完整邮箱权限；本工具仅需 `https://www.googleapis.com/auth/gmail.send`。
 4. 创建 Desktop app OAuth Client ID，下载客户端 JSON 到仓库外私有目录。不能用 ChatGPT Gmail 插件凭据代替你自己的 OAuth 客户端。
-5. 安装可选依赖并正常授权（会打开浏览器；选择你刚验证的 Gmail）。已有环境可直接复用，跳过前两行。在交互终端中输入两次本人 Dotmail 地址（隐藏输入），180 秒内完成浏览器授权。凭据保存在当前用户的 OS keyring，禁止明文后端；如果安全凭据库不可用，脚本拒绝使用。
+5. 安装可选依赖并正常授权（会打开浏览器；选择你刚验证的 Gmail）。已有环境可直接复用，跳过前两行。在交互终端中输入两次本人 Dotmail 地址（隐藏输入），180 秒内完成浏览器授权。凭据保存在当前用户的 Windows Credential Manager，禁止明文后端；如果安全凭据库不可用，脚本拒绝使用。
 
 ```powershell
 uv venv --python 3.12
 uv pip install -r requirements-gmail.txt
-.\.venv\Scripts\python.exe dot-automation/scripts/gmail_sender.py setup --client "$env:LOCALAPPDATA\DotAutomationSkill\client.json"
+.\.venv\Scripts\python.exe dotmail-automation/scripts/gmail_sender.py setup --client "$env:LOCALAPPDATA\DotAutomationSkill\client.json"
 ```
 
-确认 OAuth 范围和页面上的 Google 帐号。脚本不通过读取 Gmail 邮件确定身份，选择正确帐号由用户负责；只有拥有者确认过收件地址后才授权保存。Linux 需要可访问的 Secret Service/KWallet；Windows 使用 Credential Manager，macOS 使用 Keychain。后台计划任务须同一用户上下文且能访问其凭据库。
+确认 OAuth 范围和页面上的 Google 帐号。脚本不通过读取 Gmail 邮件确定身份，选择正确帐号由用户负责；只有拥有者确认过收件地址后才授权保存。此发信适配器仅支持 Windows。后台计划任务须同一用户上下文且能访问其凭据库。
 
 ## 3. 发信验收
 ```powershell
-.\.venv\Scripts\python.exe dot-automation/scripts/gmail_sender.py send --subject "连接测试" --body "请只回复已收到"
+.\.venv\Scripts\python.exe dotmail-automation/scripts/gmail_sender.py send --subject "连接测试" --body "请只回复已收到"
 ```
 可重复指定 `--attachment path` 发送经授权的本地文件（总附件大小限制 8 MiB）。拒绝未经核实的真实地址。脚本不回显地址。send 和监控的 dispatch 均使用已绑定的地址。邮件到达不保证 AI 唤醒；对比自己收到的回复/聊天记录。先验证一次完整链路再进行自动通知。
 

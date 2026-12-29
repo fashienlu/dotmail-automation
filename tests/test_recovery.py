@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"dot-automation"/"scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"dotmail-automation"/"scripts"))
 import monitor as m
 import gmail_sender as g
 
@@ -71,3 +71,15 @@ class Recovery(unittest.TestCase):
             self.assertIsNone(run.call_args.kwargs["authorization_prompt_message"])
             store.set_password.assert_called_once()
             self.assertNotIn(address, output.getvalue())
+
+class Installation(unittest.TestCase):
+    def test_skill_identity(self):
+        root = Path(g.__file__).resolve().parents[1]
+        self.assertEqual(root.name, "dotmail-automation")
+        self.assertIn("name: " + root.name, (root/"SKILL.md").read_text(encoding="utf8").splitlines())
+        self.assertEqual((g.SERVICE, g.PROFILE), ("dot-automation-skill", "gmail-sender-v1"))
+        self.assertEqual(g.SCOPE, ["https://www.googleapis.com/auth/gmail.send"])
+
+    def test_no_fallback_store(self):
+        with patch.object(sys, "platform", "linux"), self.assertRaises(RuntimeError):
+            g.secure_store()
